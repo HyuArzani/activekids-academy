@@ -16,6 +16,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, parseBody, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { getStudent, updateStudent, formatDateOfBirth } from "@/lib/domain/students";
+import { idSchema } from "@/lib/validation/ids";
 
 const updateSchema = z.object({
   fullName: z.string().min(1).optional(),
@@ -26,7 +27,6 @@ const updateSchema = z.object({
 }).refine((obj) => Object.keys(obj).length > 0, { message: "At least one field must be provided" });
 
 // UUID validation — rejects non-UUID path params with 422, not 500.
-const uuidSchema = z.string().uuid();
 
 export async function GET(
   request: NextRequest,
@@ -35,7 +35,7 @@ export async function GET(
   const { id } = await context.params;
 
   // Validate the :id is a UUID before hitting the database.
-  const uuidCheck = uuidSchema.safeParse(id);
+  const uuidCheck = idSchema.safeParse(id);
   if (!uuidCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid student ID format" } },
@@ -69,7 +69,7 @@ export async function PATCH(
   const { id } = await context.params;
 
   // Validate the :id is a UUID before hitting the database.
-  const uuidCheck = uuidSchema.safeParse(id);
+  const uuidCheck = idSchema.safeParse(id);
   if (!uuidCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid student ID format" } },

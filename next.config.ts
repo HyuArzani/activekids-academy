@@ -8,19 +8,23 @@ const nextConfig: NextConfig = {
   // that model. The standard Next.js build output (.next/) works on Netlify,
   // Vercel, and self-hosting (via `next start`).
   reactStrictMode: false,
-  // Baseline security headers. CSP nonce generation is handled by proxy.ts.
+  // Security headers for pages and API routes are set in src/proxy.ts (CSP
+  // with a nonce, frame, referrer, and permissions policies, and HSTS in
+  // production only). This block covers only the paths the proxy matcher
+  // excludes, so static assets keep `nosniff`.
   async headers() {
-    const headers: { key: string; value: string }[] = [
-      { key: "X-Frame-Options", value: "SAMEORIGIN" },
-      { key: "X-Content-Type-Options", value: "nosniff" },
-      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-    ];
-    headers.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" });
     return [
       {
-        source: "/:path*",
-        headers,
+        source: "/_next/static/:path*",
+        headers: [{ key: "X-Content-Type-Options", value: "nosniff" }],
+      },
+      {
+        source: "/_next/image/:path*",
+        headers: [{ key: "X-Content-Type-Options", value: "nosniff" }],
+      },
+      {
+        source: "/favicon.ico",
+        headers: [{ key: "X-Content-Type-Options", value: "nosniff" }],
       },
     ];
   },

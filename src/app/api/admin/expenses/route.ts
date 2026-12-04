@@ -4,13 +4,14 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, parseBody, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { recordExpense, listExpenses } from "@/lib/domain/expenses";
+import { idSchema } from "@/lib/validation/ids";
 
 const recordSchema = z.object({
   amount: z.number().nonnegative({ message: "Amount must be non-negative" }),
   category: z.string().min(1, "Category is required").max(100),
   incurredOn: z.string().date(),
   note: z.string().max(2000).optional(),
-  relatedPaymentId: z.string().uuid().optional(),
+  relatedPaymentId: idSchema.optional(),
 });
 
 export async function POST(request: NextRequest): Promise<NextResponse> {

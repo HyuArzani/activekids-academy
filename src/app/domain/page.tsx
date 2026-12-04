@@ -1,16 +1,13 @@
+import { Suspense } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 
-export default async function DomainPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ view?: string; academyId?: string }>;
-}) {
-  const { view, academyId } = await searchParams;
+// The public view (?view=register, ?view=status, ?view=login) and an optional
+// ?academyId are read on the client with useSearchParams, so the URL drives
+// back, refresh, and deep links.
+export default function DomainPage() {
   return (
-    <AuthShell
-      mode="public"
-      initialPublicView={view === "register" ? "registerForm" : "landing"}
-      publicAcademyId={academyId}
-    />
+    <Suspense fallback={null}>
+      <AuthShell mode="public" />
+    </Suspense>
   );
 }

@@ -9,8 +9,8 @@ import { requireAcademyContext } from "@/lib/domain/helpers";
 import { newId } from "@/lib/domain/helpers";
 import { writeAudit } from "@/lib/audit/writer";
 import type { Principal } from "@/lib/auth/principal";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 
 const updateSchema = z.object({
   name: z.string().min(1).optional(),
@@ -31,7 +31,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: classId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(classId);
+  const uuidCheck = idSchema.safeParse(classId);
   if (!uuidCheck.success) {
     return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid class ID format" } }, { status: 422 });
   }
@@ -47,7 +47,7 @@ export async function PUT(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: classId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(classId);
+  const uuidCheck = idSchema.safeParse(classId);
   if (!uuidCheck.success) {
     return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid class ID format" } }, { status: 422 });
   }

@@ -16,11 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "ActiveKids Academy",
   description: "Sistem manajemen akademi futsal — pendaftaran siswa, kehadiran, pembayaran, dan jadwal latihan.",
-  keywords: ["futsal", "academy", "management", "Next.js", "TypeScript", "PostgreSQL", "PgLite"],
   authors: [{ name: "ActiveKids Academy" }],
-  icons: {
-    icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
-  },
   openGraph: {
     title: "ActiveKids Academy",
     description: "Sistem manajemen akademi futsal",

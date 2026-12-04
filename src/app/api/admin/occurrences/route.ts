@@ -22,9 +22,9 @@ import { handleApiRequest, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { getDb } from "@/lib/db";
 import { requireAcademyContext } from "@/lib/domain/helpers";
 import type { Principal } from "@/lib/auth/principal";
+import { idSchema } from "@/lib/validation/ids";
 
 const dateSchema = z.string().date();
-const uuidSchema = z.string().uuid();
 const statusSchema = z.enum(["planned", "completed", "cancelled"]);
 
 interface OccurrenceListRow {
@@ -75,7 +75,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
   if (classId) {
-    const r = uuidSchema.safeParse(classId);
+    const r = idSchema.safeParse(classId);
     if (!r.success) {
       return NextResponse.json(
         { error: { code: "VALIDATION_FAILED", message: "Invalid classId" } },

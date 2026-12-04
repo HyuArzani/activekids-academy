@@ -94,7 +94,7 @@ function makeApp(overrides: Partial<MockApp> = {}): MockApp {
   return {
     id: "app-default",
     parentFullName: "Default Parent",
-    parentPhone: "+62111",
+    parentPhone: "08000000004",
     parentEmail: "default@example.com",
     preferredContact: "phone",
     childFullName: "Default Child",

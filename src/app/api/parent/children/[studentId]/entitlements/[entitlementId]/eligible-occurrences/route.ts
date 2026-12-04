@@ -6,19 +6,18 @@
  *  endpoint revalidates transactionally.
  */
 import { type NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { handleApiRequest, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { getEligibleOccurrences } from "@/lib/domain/parent-portal";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ studentId: string; entitlementId: string }> },
 ): Promise<NextResponse> {
   const { studentId, entitlementId } = await context.params;
-  const studentCheck = uuidSchema.safeParse(studentId);
-  const entitlementCheck = uuidSchema.safeParse(entitlementId);
+  const studentCheck = idSchema.safeParse(studentId);
+  const entitlementCheck = idSchema.safeParse(entitlementId);
   if (!studentCheck.success || !entitlementCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid ID format" } },

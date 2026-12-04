@@ -2,15 +2,14 @@
  *  Fails safely with 409 CONFLICT if occurrences reference it (FK ON DELETE
  *  RESTRICT). Returns 404 if the slot does not exist in this academy. */
 import { type NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { handleApiRequest, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { requireAcademyContext } from "@/lib/domain/helpers";
 import { getDb } from "@/lib/db";
 import { writeAudit } from "@/lib/audit/writer";
 import { Err, toSafeResponse } from "@/lib/errors";
 import type { Principal } from "@/lib/auth/principal";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 
 interface SlotDetailRow {
   id: string;
@@ -27,7 +26,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: slotId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(slotId);
+  const uuidCheck = idSchema.safeParse(slotId);
   if (!uuidCheck.success) return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid slot ID" } }, { status: 422 });
   const academyId = getAcademyIdFromQuery(request);
   return handleApiRequest(request, { role: "admin", academyId, requireCsrf: true }, async (principal) => {

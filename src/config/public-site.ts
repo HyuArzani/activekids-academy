@@ -1,5 +1,3 @@
-const unsplash = (_photoId: string, _width = 1400) => "";
-
 export const publicSiteConfig = {
   academyName: "ActiveKids Academy",
   logo: {
@@ -21,16 +19,16 @@ export const publicSiteConfig = {
   landing: {
     hero: {
       eyebrow: "Akademi futsal untuk generasi hebat",
-      title: "PLAY. LEARN.",
-      accentTitle: "GROW.",
+      title: "MAIN. BELAJAR.",
+      accentTitle: "BERKEMBANG.",
+      ctaText: "Gabung Sekarang",
       description:
         "Lebih dari sekadar futsal. Tempat anak belajar, berkembang, membangun karakter, dan meraih potensi terbaiknya.",
-      image: unsplash("photo-1521412644187-c49fa049e84d"),
+      image: "",
       imageAlt: "Pemain berlatih dan bermain sepak bola di lapangan",
       videoId: "",
     },
     highlights: [
-      { icon: "trophy", title: "Pelatih Berpengalaman" },
       { icon: "chart", title: "Program Latihan Terstruktur" },
       { icon: "shield", title: "Pengembangan Karakter" },
       { icon: "users", title: "Lingkungan Latihan Positif" },
@@ -41,7 +39,7 @@ export const publicSiteConfig = {
         description:
           "Program pembinaan untuk membangun dasar kemampuan futsal, kepercayaan diri, dan semangat belajar.",
         ageGroup: "Kelompok usia dasar",
-        image: unsplash("photo-1517466787929-bc90951d0974", 900),
+        image: "",
         imageAlt: "Latihan dasar futsal bersama tim",
       },
       {
@@ -49,7 +47,7 @@ export const publicSiteConfig = {
         description:
           "Program pengembangan kemampuan teknik, permainan, kerja sama, dan pemahaman permainan.",
         ageGroup: "Kelompok usia berkembang",
-        image: unsplash("photo-1508098682722-e99c43a406b2", 900),
+        image: "",
         imageAlt: "Pemain futsal berlatih teknik bersama",
       },
       {
@@ -57,12 +55,12 @@ export const publicSiteConfig = {
         description:
           "Program pengembangan lanjutan untuk meningkatkan kualitas teknik, taktik, dan kesiapan bertanding.",
         ageGroup: "Kelompok usia lanjutan",
-        image: unsplash("photo-1574629810360-7efbbe195018", 900),
+        image: "",
         imageAlt: "Lapangan olahraga untuk latihan lanjutan",
       },
     ],
     about: {
-      image: unsplash("photo-1526232761682-d26e03ac148e"),
+      image: "",
       imageAlt: "Pelatih mendampingi pemain muda saat latihan",
       title: "MEMBANGUN PEMAIN LEBIH BAIK, BERSAMA",
       description:
@@ -78,15 +76,15 @@ export const publicSiteConfig = {
     },
     trainingPhotos: [
       {
-        image: unsplash("photo-1517466787929-bc90951d0974", 900),
+        image: "",
         alt: "Pemain melakukan latihan teknik di lapangan",
       },
       {
-        image: unsplash("photo-1521412644187-c49fa049e84d", 900),
+        image: "",
         alt: "Suasana latihan sepak bola bersama",
       },
       {
-        image: unsplash("photo-1508098682722-e99c43a406b2", 900),
+        image: "",
         alt: "Latihan permainan tim di lapangan",
       },
     ],
@@ -95,12 +93,12 @@ export const publicSiteConfig = {
       title: "Aksi dan Kegiatan Latihan",
       description:
         "Lihat lebih dekat semangat belajar dan suasana latihan di lapangan.",
-      thumbnail: unsplash("photo-1574629810360-7efbbe195018"),
+      thumbnail: "",
       thumbnailAlt: "Lapangan futsal sebagai pratinjau video latihan",
     },
   },
   coaches: {
-    heroImage: unsplash("photo-1526232761682-d26e03ac148e"),
+    heroImage: "",
     heroImageAlt: "Pelatih mendampingi pemain muda saat latihan futsal",
     profiles: [],
     philosophy: [
@@ -131,22 +129,22 @@ export const publicSiteConfig = {
     ],
     trainingPhotos: [
       {
-        image: unsplash("photo-1521412644187-c49fa049e84d", 900),
+        image: "",
         alt: "Pelatih memandu pemain saat latihan teknik",
         caption: "Latihan teknik",
       },
       {
-        image: unsplash("photo-1517466787929-bc90951d0974", 900),
+        image: "",
         alt: "Pemain berlatih bersama di lapangan",
         caption: "Latihan bersama",
       },
       {
-        image: unsplash("photo-1526232761682-d26e03ac148e", 900),
+        image: "",
         alt: "Pendampingan pelatih di lapangan",
         caption: "Pendampingan pelatih",
       },
       {
-        image: unsplash("photo-1508098682722-e99c43a406b2", 900),
+        image: "",
         alt: "Tim melakukan latihan permainan",
         caption: "Permainan tim",
       },
@@ -156,25 +154,25 @@ export const publicSiteConfig = {
         title: "Sesi Latihan 01",
         description: "Cuplikan sesi latihan akademi.",
         videoId: "",
-        thumbnail: unsplash("photo-1574629810360-7efbbe195018", 900),
+        thumbnail: "",
       },
       {
         title: "Latihan Teknik",
         description: "Latihan teknik dan penguasaan bola.",
         videoId: "",
-        thumbnail: unsplash("photo-1517466787929-bc90951d0974", 900),
+        thumbnail: "",
       },
       {
         title: "Latihan Bersama",
         description: "Membangun komunikasi dan kerja sama tim.",
         videoId: "",
-        thumbnail: unsplash("photo-1521412644187-c49fa049e84d", 900),
+        thumbnail: "",
       },
       {
-        title: "Match Preparation",
+        title: "Persiapan Pertandingan",
         description: "Persiapan permainan bersama tim pelatih.",
         videoId: "",
-        thumbnail: unsplash("photo-1508098682722-e99c43a406b2", 900),
+        thumbnail: "",
       },
     ],
   },

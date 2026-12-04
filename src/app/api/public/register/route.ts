@@ -16,23 +16,40 @@
  *
  * The client cannot set: status, academyId (validated to exist), reviewedBy,
  * studentId, or other privileged fields.
+ *
+ * Errors: 415 when the content type is not application/json, 413 when the
+ * body is over 32 KB, 422 for validation (Indonesian messages), 404 when the
+ * academy does not exist. All error codes come from the shared error set.
  */
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { submitRegistration } from "@/lib/domain/registration";
 import { getDb } from "@/lib/db";
-import { toSafeResponse } from "@/lib/errors";
-import { isRetryableConflict } from "@/lib/db/pg-errors";
 import { getClientIp } from "@/lib/auth/client-ip";
+import {
+  indonesianIssueDetail,
+  isUuidShape,
+  normalizeIndonesianPhone,
+  PHONE_RULE_MESSAGE,
+  PUBLIC_BODY_MAX_BYTES,
+} from "@/lib/domain/public-validation";
+import {
+  isJsonContentType,
+  publicErrorResponse,
+  publicJsonError,
+  readBodyText,
+} from "@/lib/domain/public-http";
 
 const registerSchema = z.object({
-  academyId: z.string().min(1, "Academy ID is required"),
-  parentFullName: z.string().min(1, "Parent full name is required").max(200),
-  parentPhone: z.string().min(1, "Parent phone is required").max(50),
-  parentEmail: z.string().email().max(200).optional(),
+  academyId: z.string().refine(isUuidShape, { error: "ID akademi tidak valid." }),
+  parentFullName: z.string().trim().min(1).max(200),
+  parentPhone: z.string().max(50).refine((v) => normalizeIndonesianPhone(v) !== null, {
+    error: PHONE_RULE_MESSAGE,
+  }),
+  parentEmail: z.email().max(200).optional(),
   preferredContact: z.enum(["phone", "email", "whatsapp"]).optional(),
-  childFullName: z.string().min(1, "Child full name is required").max(200),
-  childDateOfBirth: z.string().date().optional(),
+  childFullName: z.string().trim().min(1).max(200),
+  childDateOfBirth: z.iso.date().optional(),
   classPreference: z.string().max(200).nullable().optional(),
   preferredDay: z.string().max(50).nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
@@ -59,27 +76,29 @@ const registerSchema = z.object({
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const ip = getClientIp(request);
 
+  if (!isJsonContentType(request.headers.get("content-type"))) {
+    return publicJsonError(415, "VALIDATION_FAILED", "Permintaan harus berformat JSON.");
+  }
+
+  const text = await readBodyText(request, PUBLIC_BODY_MAX_BYTES);
+  if (text === null) {
+    return publicJsonError(413, "VALIDATION_FAILED", "Data pendaftaran terlalu besar.");
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(text);
   } catch {
-    return NextResponse.json(
-      { error: { code: "VALIDATION_FAILED", message: "Invalid JSON body" } },
-      { status: 422 },
-    );
+    return publicJsonError(422, "VALIDATION_FAILED", "Data yang dikirim tidak dapat dibaca.");
   }
 
   const result = registerSchema.safeParse(body);
   if (!result.success) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "VALIDATION_FAILED",
-          message: "Invalid input",
-          detail: result.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "),
-        },
-      },
-      { status: 422 },
+    return publicJsonError(
+      422,
+      "VALIDATION_FAILED",
+      "Data pendaftaran belum lengkap atau tidak valid.",
+      indonesianIssueDetail(result.error.issues),
     );
   }
 
@@ -90,7 +109,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const input = {
       academyId: result.data.academyId,
       parentFullName: result.data.parentFullName,
-      parentPhone: result.data.parentPhone,
+      parentPhone: normalizeIndonesianPhone(result.data.parentPhone) ?? result.data.parentPhone,
       parentEmail: result.data.parentEmail,
       preferredContact: result.data.preferredContact,
       childFullName: result.data.childFullName,
@@ -106,11 +125,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { status: res.replayed ? 200 : 201 },
     );
   } catch (err) {
-    const safe = toSafeResponse(err);
-    const response = NextResponse.json(safe.body, { status: safe.status });
-    if (isRetryableConflict(err)) {
-      response.headers.set("Retry-After", "1");
-    }
-    return response;
+    return publicErrorResponse(err);
   }
 }

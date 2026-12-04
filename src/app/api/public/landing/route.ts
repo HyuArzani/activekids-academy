@@ -6,19 +6,33 @@
  *
  * The academyId is the public identifier — it's a UUID, not a secret.
  * Cross-academy access is fine (the published content is public).
+ *
+ * Status codes: 422 when academyId is missing or not UUID-shaped, 404 when
+ * the academy has no published page, 500 for other failures. Messages are
+ * Bahasa Indonesia.
+ *
+ * The default academy has a fallback built only from `publicSiteConfig`, so
+ * the fallback copy has one source of truth.
  */
 import { type NextRequest, NextResponse } from "next/server";
 import { getPublishedLandingPage } from "@/lib/domain/cms";
 import { getDb } from "@/lib/db";
 import { publicSiteConfig } from "@/config/public-site";
+import { isUuidShape } from "@/lib/domain/public-validation";
 
 const DEFAULT_ACADEMY_ID = "00000000-0000-0000-0000-000000000001";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const academyId = request.nextUrl.searchParams.get("academyId");
-  if (!academyId || academyId.trim() === "") {
+  const academyId = request.nextUrl.searchParams.get("academyId")?.trim() ?? "";
+  if (academyId === "") {
     return NextResponse.json(
-      { error: { code: "VALIDATION_FAILED", message: "academyId query parameter is required" } },
+      { error: { code: "VALIDATION_FAILED", message: "ID akademi wajib diisi." } },
+      { status: 422 },
+    );
+  }
+  if (!isUuidShape(academyId)) {
+    return NextResponse.json(
+      { error: { code: "VALIDATION_FAILED", message: "ID akademi tidak valid." } },
       { status: 422 },
     );
   }
@@ -36,9 +50,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         academyName: publicSiteConfig.academyName,
         content: {
           hero: {
-            title: "MAIN. BELAJAR.",
+            title: `${publicSiteConfig.landing.hero.title} ${publicSiteConfig.landing.hero.accentTitle}`,
             subtitle: publicSiteConfig.landing.hero.description,
-            ctaText: "Gabung Sekarang",
+            ctaText: publicSiteConfig.landing.hero.ctaText,
           },
           about: {
             title: publicSiteConfig.landing.about.title,

@@ -115,7 +115,7 @@ test("Duplicate: same name + different DOBs → no conflict (approve succeeds)",
   const { s, c } = await login(adminA.email, adminA.password);
   // Submit registration with same name but different DOB.
   const { POST: regPost } = await import("@/app/api/public/register/route");
-  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "+62 1", parentEmail: "b1@ex.com", childFullName: "Andi Jr", childDateOfBirth: "2015-03-15" } }));
+  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "08000000001", parentEmail: "b1@ex.com", childFullName: "Andi Jr", childDateOfBirth: "2015-03-15" } }));
   const regJson = (await regRes.json()) as { applicationId: string };
 
   // Approve — should succeed (different DOB → no duplicate).
@@ -130,7 +130,7 @@ test("Duplicate: same name + same DOB → CONFLICT", async () => {
 
   const { s, c } = await login(adminA.email, adminA.password);
   const { POST: regPost } = await import("@/app/api/public/register/route");
-  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "+62 1", parentEmail: "b2@ex.com", childFullName: "Andi Jr", childDateOfBirth: "2015-03-15" } }));
+  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "08000000001", parentEmail: "b2@ex.com", childFullName: "Andi Jr", childDateOfBirth: "2015-03-15" } }));
   const regJson = (await regRes.json()) as { applicationId: string };
 
   const { POST: approve } = await import("@/app/api/admin/registrations/[id]/approve/route");
@@ -144,7 +144,7 @@ test("Duplicate: same name + existing DOB is NULL → CONFLICT (ambiguous)", asy
 
   const { s, c } = await login(adminA.email, adminA.password);
   const { POST: regPost } = await import("@/app/api/public/register/route");
-  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "+62 1", parentEmail: "b3@ex.com", childFullName: "Andi Jr", childDateOfBirth: "2015-03-15" } }));
+  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "08000000001", parentEmail: "b3@ex.com", childFullName: "Andi Jr", childDateOfBirth: "2015-03-15" } }));
   const regJson = (await regRes.json()) as { applicationId: string };
 
   const { POST: approve } = await import("@/app/api/admin/registrations/[id]/approve/route");
@@ -159,7 +159,7 @@ test("Duplicate: same name + registration DOB is NULL → CONFLICT (ambiguous)",
   const { s, c } = await login(adminA.email, adminA.password);
   const { POST: regPost } = await import("@/app/api/public/register/route");
   // Registration with NO DOB (childDateOfBirth omitted).
-  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "+62 1", parentEmail: "b4@ex.com", childFullName: "Andi Jr" } }));
+  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "08000000001", parentEmail: "b4@ex.com", childFullName: "Andi Jr" } }));
   const regJson = (await regRes.json()) as { applicationId: string };
 
   const { POST: approve } = await import("@/app/api/admin/registrations/[id]/approve/route");
@@ -170,7 +170,7 @@ test("Duplicate: same name + registration DOB is NULL → CONFLICT (ambiguous)",
 test("Duplicate: no existing student with same name → approve succeeds", async () => {
   const { s, c } = await login(adminA.email, adminA.password);
   const { POST: regPost } = await import("@/app/api/public/register/route");
-  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "+62 1", parentEmail: "b5@ex.com", childFullName: "Unique Name", childDateOfBirth: "2015-03-15" } }));
+  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "08000000001", parentEmail: "b5@ex.com", childFullName: "Unique Name", childDateOfBirth: "2015-03-15" } }));
   const regJson = (await regRes.json()) as { applicationId: string };
 
   const { POST: approve } = await import("@/app/api/admin/registrations/[id]/approve/route");
@@ -184,7 +184,7 @@ test("Duplicate: failed approval creates no partial records", async () => {
 
   const { s, c } = await login(adminA.email, adminA.password);
   const { POST: regPost } = await import("@/app/api/public/register/route");
-  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "+62 1", parentEmail: "b6@ex.com", childFullName: "Andi Jr", childDateOfBirth: "2015-03-15" } }));
+  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "08000000001", parentEmail: "b6@ex.com", childFullName: "Andi Jr", childDateOfBirth: "2015-03-15" } }));
   const regJson = (await regRes.json()) as { applicationId: string };
 
   const { POST: approve } = await import("@/app/api/admin/registrations/[id]/approve/route");
@@ -209,7 +209,7 @@ test("Email match alone cannot link child to existing parent (CONFLICT)", async 
   const { s, c } = await login(adminA.email, adminA.password);
   // An unauthenticated applicant submits "shared@ex.com" — might not be the owner.
   const { POST: regPost } = await import("@/app/api/public/register/route");
-  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Attacker", parentPhone: "+62 1", parentEmail: "shared@ex.com", childFullName: "Victim Child", childDateOfBirth: "2015-01-01" } }));
+  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Attacker", parentPhone: "08000000001", parentEmail: "shared@ex.com", childFullName: "Victim Child", childDateOfBirth: "2015-01-01" } }));
   const regJson = (await regRes.json()) as { applicationId: string };
 
   // Approval must CONFLICT — cannot auto-link based on email alone.
@@ -230,7 +230,7 @@ test("Email match alone cannot link child to existing parent (CONFLICT)", async 
 test("New parent with unique email: approval succeeds (creates provisional user)", async () => {
   const { s, c } = await login(adminA.email, adminA.password);
   const { POST: regPost } = await import("@/app/api/public/register/route");
-  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "New Parent", parentPhone: "+62 1", parentEmail: "newparent@ex.com", childFullName: "New Child", childDateOfBirth: "2015-01-01" } }));
+  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "New Parent", parentPhone: "08000000001", parentEmail: "newparent@ex.com", childFullName: "New Child", childDateOfBirth: "2015-01-01" } }));
   const regJson = (await regRes.json()) as { applicationId: string };
 
   const { POST: approve } = await import("@/app/api/admin/registrations/[id]/approve/route");
@@ -246,7 +246,7 @@ test("No parent email: approval fails with CONFLICT", async () => {
   const { s, c } = await login(adminA.email, adminA.password);
   const { POST: regPost } = await import("@/app/api/public/register/route");
   // No parentEmail.
-  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "+62 1", childFullName: "NoEmail Child", childDateOfBirth: "2015-01-01" } }));
+  const regRes = await regPost(await makeRequest("/api/public/register", { method: "POST", body: { academyId: ACADEMY_A_ID, parentFullName: "Budi", parentPhone: "08000000001", childFullName: "NoEmail Child", childDateOfBirth: "2015-01-01" } }));
   const regJson = (await regRes.json()) as { applicationId: string };
 
   const { POST: approve } = await import("@/app/api/admin/registrations/[id]/approve/route");
@@ -340,7 +340,7 @@ test("Rate limit: X-Forwarded-For is NOT trusted (only X-Real-IP)", async () => 
   for (let i = 0; i < 3; i++) {
     const res = await POST(await makeRequest("/api/public/register", {
       method: "POST",
-      body: { academyId: ACADEMY_A_ID, parentFullName: `Parent${i}`, parentPhone: "+62 1", parentEmail: `p${i}@ex.com`, childFullName: `Child${i}`, childDateOfBirth: "2015-01-01" },
+      body: { academyId: ACADEMY_A_ID, parentFullName: `Parent${i}`, parentPhone: "08000000001", parentEmail: `p${i}@ex.com`, childFullName: `Child${i}`, childDateOfBirth: "2015-01-01" },
       headers: { "x-forwarded-for": `10.0.0.${i}` },
     }));
     // All should succeed (under the 20-per-15min limit for "unknown").

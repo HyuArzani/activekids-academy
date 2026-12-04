@@ -138,7 +138,7 @@ test("Registration with X-Real-IP records a 'reg:'-prefixed login_attempts row",
     const { POST } = await import("@/app/api/public/register/route");
     await POST(await makeRequest("/api/public/register", {
       method: "POST",
-      body: { academyId: ACADEMY_A_ID, parentFullName: "Test", parentPhone: "+62 1", parentEmail: "rl1@example.com", childFullName: "Child 1", childDateOfBirth: "2015-01-01" },
+      body: { academyId: ACADEMY_A_ID, parentFullName: "Test", parentPhone: "08000000001", parentEmail: "rl1@example.com", childFullName: "Child 1", childDateOfBirth: "2015-01-01" },
       headers: { "x-real-ip": "203.0.113.50" },
     }));
     const attempts = await db.query<{ c: number }>(`SELECT COUNT(*)::int AS c FROM login_attempts WHERE identifier = 'reg:203.0.113.50' AND identifier_type = 'ip';`);
@@ -154,7 +154,7 @@ test("Registration WITHOUT a trusted IP lands in the global fallback bucket (Pha
     const { POST } = await import("@/app/api/public/register/route");
     await POST(await makeRequest("/api/public/register", {
       method: "POST",
-      body: { academyId: ACADEMY_A_ID, parentFullName: "Test", parentPhone: "+62 1", parentEmail: "rl2@example.com", childFullName: "Child 2", childDateOfBirth: "2015-01-01" },
+      body: { academyId: ACADEMY_A_ID, parentFullName: "Test", parentPhone: "08000000001", parentEmail: "rl2@example.com", childFullName: "Child 2", childDateOfBirth: "2015-01-01" },
     }));
     // No trusted IP → the request lands in the global fallback bucket
     // (reg:__no_trusted_ip__). Rate limiting is NOT skipped — see
@@ -180,7 +180,7 @@ test("Registration attempts do NOT count toward login IP rate limits", async () 
     for (let i = 0; i < 5; i++) {
       await POST(await makeRequest("/api/public/register", {
         method: "POST",
-        body: { academyId: ACADEMY_A_ID, parentFullName: `P${i}`, parentPhone: "+62 1", parentEmail: `rl${i}@ex.com`, childFullName: `C${i}`, childDateOfBirth: "2015-01-01" },
+        body: { academyId: ACADEMY_A_ID, parentFullName: `P${i}`, parentPhone: "08000000001", parentEmail: `rl${i}@ex.com`, childFullName: `C${i}`, childDateOfBirth: "2015-01-01" },
         headers: { "x-real-ip": "203.0.113.60" },
       }));
     }
@@ -201,7 +201,7 @@ test("Requests around the 5-attempt threshold: 5 succeed, 6th blocked", async ()
     for (let i = 0; i < 5; i++) {
       const res = await POST(await makeRequest("/api/public/register", {
         method: "POST",
-        body: { academyId: ACADEMY_A_ID, parentFullName: `P${i}`, parentPhone: "+62 1", parentEmail: `th${i}@ex.com`, childFullName: `C${i}`, childDateOfBirth: "2015-01-01" },
+        body: { academyId: ACADEMY_A_ID, parentFullName: `P${i}`, parentPhone: "08000000001", parentEmail: `th${i}@ex.com`, childFullName: `C${i}`, childDateOfBirth: "2015-01-01" },
         headers: { "x-real-ip": "203.0.113.70" },
       }));
       expect([200, 201].includes(res.status)).toBe(true);
@@ -209,7 +209,7 @@ test("Requests around the 5-attempt threshold: 5 succeed, 6th blocked", async ()
     // 6th → rate-limited (429).
     const res = await POST(await makeRequest("/api/public/register", {
       method: "POST",
-      body: { academyId: ACADEMY_A_ID, parentFullName: "P6", parentPhone: "+62 1", parentEmail: "th6@ex.com", childFullName: "C6", childDateOfBirth: "2015-01-01" },
+      body: { academyId: ACADEMY_A_ID, parentFullName: "P6", parentPhone: "08000000001", parentEmail: "th6@ex.com", childFullName: "C6", childDateOfBirth: "2015-01-01" },
       headers: { "x-real-ip": "203.0.113.70" },
     }));
     expect(res.status).toBe(429);
@@ -223,7 +223,7 @@ test("Idempotent retry does NOT double-count rate-limit attempts", async () => {
   try {
     const { POST } = await import("@/app/api/public/register/route");
     const key = `idemp-${randomUUID()}`;
-    const body = { academyId: ACADEMY_A_ID, parentFullName: "Idemp", parentPhone: "+62 1", parentEmail: "idemp@ex.com", childFullName: "Idemp Child", childDateOfBirth: "2015-01-01", idempotencyKey: key };
+    const body = { academyId: ACADEMY_A_ID, parentFullName: "Idemp", parentPhone: "08000000001", parentEmail: "idemp@ex.com", childFullName: "Idemp Child", childDateOfBirth: "2015-01-01", idempotencyKey: key };
     const res1 = await POST(await makeRequest("/api/public/register", { method: "POST", body, headers: { "x-real-ip": "203.0.113.80" } }));
     expect(res1.status).toBe(201);
     const res2 = await POST(await makeRequest("/api/public/register", { method: "POST", body, headers: { "x-real-ip": "203.0.113.80" } }));
@@ -242,7 +242,7 @@ test("Concurrent requests from same IP: at most 5 succeed", async () => {
     const requests = Array.from({ length: 6 }, async (_, i) =>
       POST(await makeRequest("/api/public/register", {
         method: "POST",
-        body: { academyId: ACADEMY_A_ID, parentFullName: `Conc${i}`, parentPhone: "+62 1", parentEmail: `conc${i}@ex.com`, childFullName: `ConcChild${i}`, childDateOfBirth: "2015-01-01" },
+        body: { academyId: ACADEMY_A_ID, parentFullName: `Conc${i}`, parentPhone: "08000000001", parentEmail: `conc${i}@ex.com`, childFullName: `ConcChild${i}`, childDateOfBirth: "2015-01-01" },
         headers: { "x-real-ip": "203.0.113.90" },
       })),
     );
@@ -272,7 +272,7 @@ test("Login rate limiting is NOT affected by registration attempts (regression)"
     for (let i = 0; i < 5; i++) {
       await regPost(await makeRequest("/api/public/register", {
         method: "POST",
-        body: { academyId: ACADEMY_A_ID, parentFullName: `P${i}`, parentPhone: "+62 1", parentEmail: `login-rl${i}@ex.com`, childFullName: `C${i}`, childDateOfBirth: "2015-01-01" },
+        body: { academyId: ACADEMY_A_ID, parentFullName: `P${i}`, parentPhone: "08000000001", parentEmail: `login-rl${i}@ex.com`, childFullName: `C${i}`, childDateOfBirth: "2015-01-01" },
         headers: { "x-real-ip": "203.0.113.100" },
       }));
     }
@@ -305,7 +305,7 @@ test("Key-reuse-different-body CONFLICTs BEFORE rate-limit check (no login_attem
     // First request — succeeds.
     const res1 = await POST(await makeRequest("/api/public/register", {
       method: "POST",
-      body: { academyId: ACADEMY_A_ID, parentFullName: "Original", parentPhone: "+62 1", parentEmail: "reuse1@ex.com", childFullName: "Original Child", childDateOfBirth: "2015-01-01", idempotencyKey: key },
+      body: { academyId: ACADEMY_A_ID, parentFullName: "Original", parentPhone: "08000000001", parentEmail: "reuse1@ex.com", childFullName: "Original Child", childDateOfBirth: "2015-01-01", idempotencyKey: key },
       headers: { "x-real-ip": "203.0.113.110" },
     }));
     expect(res1.status).toBe(201);
@@ -313,7 +313,7 @@ test("Key-reuse-different-body CONFLICTs BEFORE rate-limit check (no login_attem
     // Second request — same key, DIFFERENT body (different email).
     const res2 = await POST(await makeRequest("/api/public/register", {
       method: "POST",
-      body: { academyId: ACADEMY_A_ID, parentFullName: "Different", parentPhone: "+62 1", parentEmail: "reuse2@ex.com", childFullName: "Different Child", childDateOfBirth: "2015-01-01", idempotencyKey: key },
+      body: { academyId: ACADEMY_A_ID, parentFullName: "Different", parentPhone: "08000000001", parentEmail: "reuse2@ex.com", childFullName: "Different Child", childDateOfBirth: "2015-01-01", idempotencyKey: key },
       headers: { "x-real-ip": "203.0.113.110" },
     }));
     expect(res2.status).toBe(409); // CONFLICT — idempotency_key_reuse

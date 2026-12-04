@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { formatDateTime } from "@/lib/parent-ui/format";
 
 // ============================================================================
 // Types
@@ -43,11 +43,26 @@ type LookupState =
 
 interface PublicApplicationStatusProps {
   onBack: () => void;
+  /** Opens the parent login. Shown when the application is approved. */
+  onLoginClick: () => void;
+  /** Reference from the URL (`?ref=`), used to pre-fill the input. */
+  initialReference?: string;
+  /** WhatsApp number from the academy contact config. Empty hides the button. */
+  whatsappNumber?: string;
+  /** True when the academy has at least one contact channel configured. */
+  hasContact?: boolean;
 }
 
-export function PublicApplicationStatus({ onBack }: PublicApplicationStatusProps) {
-  const [referenceId, setReferenceId] = useState("");
+export function PublicApplicationStatus({
+  onBack,
+  onLoginClick,
+  initialReference = "",
+  whatsappNumber = "",
+  hasContact = false,
+}: PublicApplicationStatusProps) {
+  const [referenceId, setReferenceId] = useState(initialReference);
   const [state, setState] = useState<LookupState>({ status: "idle" });
+  const whatsappDigits = whatsappNumber.replace(/\D/g, "");
 
   const handleLookup = async () => {
     if (!referenceId.trim()) {
@@ -78,26 +93,15 @@ export function PublicApplicationStatus({ onBack }: PublicApplicationStatusProps
     void handleLookup();
   };
 
+  // Asia/Jakarta date and time, using the project's Indonesian helper.
   const formatDate = (iso: string | null): string => {
     if (!iso) return "—";
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    return `${String(d.getUTCDate()).padStart(2, "0")} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+    const { date, time } = formatDateTime(iso);
+    return time ? `${date}, ${time} WIB` : date;
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* ===== Top Bar ===== */}
-      <div className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3 sm:px-6">
-          <p className="text-sm font-semibold">Cek Status Pendaftaran</p>
-          <Button variant="ghost" size="sm" onClick={onBack} className="gap-2">
-            <ArrowLeft className="h-4 w-4" aria-hidden /> Kembali ke Akademi
-          </Button>
-        </div>
-      </div>
-
+    <div className="bg-background">
       <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
         <Card>
           <CardHeader>
@@ -117,8 +121,8 @@ export function PublicApplicationStatus({ onBack }: PublicApplicationStatusProps
                   id="ref-id"
                   value={referenceId}
                   onChange={(e) => setReferenceId(e.target.value)}
-                  placeholder="e.g. a9e0c865-d10d-4c2b-a956-bf5704b6641d"
-                  className="font-mono text-sm"
+                  placeholder="Tempel nomor referensi dari konfirmasi Anda"
+                  className="h-11 font-mono text-base"
                   disabled={state.status === "loading"}
                 />
               </div>
@@ -128,7 +132,7 @@ export function PublicApplicationStatus({ onBack }: PublicApplicationStatusProps
                   <p className="text-sm text-destructive">{state.message}</p>
                 </div>
               )}
-              <Button type="submit" className="w-full gap-2" disabled={state.status === "loading"}>
+              <Button type="submit" className="h-11 w-full gap-2 bg-[#c8e600] font-bold text-[#08251a] hover:bg-[#d9f528]" disabled={state.status === "loading"}>
                 {state.status === "loading" ? (
                   <><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Memeriksa…</>
                 ) : (
@@ -145,8 +149,9 @@ export function PublicApplicationStatus({ onBack }: PublicApplicationStatusProps
                   <div>
                     <p className="text-sm font-medium text-amber-800 dark:text-amber-300">Pendaftaran tidak ditemukan</p>
                     <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
-                      Kami tidak dapat menemukan pendaftaran dengan nomor referensi tersebut. Silakan periksa kembali nomor referensi dari
-                      konfirmasi Anda dan coba lagi. Jika masih bermasalah, silakan hubungi akademi langsung.
+                      Kami tidak dapat menemukan pendaftaran dengan nomor referensi tersebut. Periksa kembali nomor referensi dari
+                      konfirmasi Anda dan coba lagi.
+                      {hasContact && " Jika masih bermasalah, hubungi akademi."}
                     </p>
                   </div>
                 </div>
@@ -220,7 +225,7 @@ export function PublicApplicationStatus({ onBack }: PublicApplicationStatusProps
                 {/* Status-specific message */}
                 {state.data.status === "pending" && (
                   <div className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
-                    Pendaftaran Anda sedang ditinjau. Tim kami akan menghubungi Anda dalam 1–2 hari kerja.
+                    Pendaftaran Anda sedang ditinjau oleh akademi.
                   </div>
                 )}
                 {state.data.status === "approved" && (
@@ -228,6 +233,11 @@ export function PublicApplicationStatus({ onBack }: PublicApplicationStatusProps
                     Pendaftaran Anda telah disetujui! Akun siswa dan login wali telah dibuat.
                     Anda akan menerima petunjuk login sebentar lagi.
                   </div>
+                )}
+                {state.data.status === "approved" && (
+                  <Button type="button" onClick={onLoginClick} className="h-11 w-full">
+                    Masuk sebagai wali
+                  </Button>
                 )}
                 {state.data.status === "rejected" && state.data.rejectionReason && (
                   <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/50">
@@ -239,7 +249,7 @@ export function PublicApplicationStatus({ onBack }: PublicApplicationStatusProps
                 )}
                 {state.data.status === "rejected" && !state.data.rejectionReason && (
                   <div className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-400">
-                    Pendaftaran Anda tidak disetujui. Silakan hubungi akademi untuk informasi lebih lanjut.
+                    Pendaftaran Anda tidak disetujui.{hasContact ? " Hubungi akademi untuk informasi lebih lanjut." : ""}
                   </div>
                 )}
               </div>
@@ -247,9 +257,24 @@ export function PublicApplicationStatus({ onBack }: PublicApplicationStatusProps
           </CardContent>
         </Card>
 
-        <p className="mt-4 text-center text-xs text-muted-foreground">
-          Kehilangan nomor referensi? Silakan hubungi akademi langsung.
-        </p>
+        <div className="mt-4 flex justify-center">
+          <Button variant="ghost" onClick={onBack} className="h-11 gap-2">
+            <ArrowLeft className="h-4 w-4" aria-hidden /> Kembali ke halaman akademi
+          </Button>
+        </div>
+
+        {whatsappDigits && (
+          <div className="mt-4 text-center">
+            <a
+              href={`https://wa.me/${whatsappDigits}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-11 items-center justify-center rounded-md border px-5 text-sm font-medium hover:bg-muted"
+            >
+              Chat WhatsApp
+            </a>
+          </div>
+        )}
       </div>
     </div>
   );

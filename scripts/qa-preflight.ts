@@ -64,3 +64,5 @@ for (const role of ROLES) {
 
 console.info(failed ? "QA_PREFLIGHT_FAILED" : "QA_PREFLIGHT_OK");
 process.exit(failed ? 1 : 0);
+
+export {};

@@ -3,15 +3,15 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { getClassRoster } from "@/lib/domain/enrollments";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: classId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(classId);
+  const uuidCheck = idSchema.safeParse(classId);
   if (!uuidCheck.success) {
     return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid class ID format" } }, { status: 422 });
   }

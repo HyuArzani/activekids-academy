@@ -3,10 +3,10 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, parseBody, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { adminCorrect } from "@/lib/domain/entitlements";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 const correctSchema = z.object({
-  newAssignedOccurrenceId: z.string().uuid().nullable(),
+  newAssignedOccurrenceId: idSchema.nullable(),
   reason: z.string().min(1, "Reason is required"),
 });
 
@@ -15,7 +15,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: entitlementId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(entitlementId);
+  const uuidCheck = idSchema.safeParse(entitlementId);
   if (!uuidCheck.success) return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid entitlement ID" } }, { status: 422 });
   const academyId = getAcademyIdFromQuery(request);
   return handleApiRequest(request, { role: "admin", academyId, requireCsrf: true }, async (principal) => {

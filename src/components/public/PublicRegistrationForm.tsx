@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useSyncExternalStore } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,18 +10,22 @@ import {
   User,
   Phone,
   Mail,
-  MessageSquare,
   Calendar,
   FileText,
   Rocket,
   CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardDescription } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  isValidEmail,
+  normalizeIndonesianPhone,
+  PHONE_RULE_MESSAGE,
+} from "@/lib/domain/public-validation";
 
 // ============================================================================
 // Types
@@ -51,6 +55,18 @@ const INITIAL_DATA: RegistrationFormData = {
   notes: "",
 };
 
+const FIELD_IDS: Record<keyof RegistrationFormData, string> = {
+  parentFullName: "parent-name",
+  parentPhone: "parent-phone",
+  parentEmail: "parent-email",
+  preferredContact: "preferred-contact",
+  childFullName: "child-name",
+  childDateOfBirth: "child-dob",
+  classPreference: "class-pref",
+  preferredDay: "preferred-day",
+  notes: "notes",
+};
+
 type Step = 1 | 2 | 3 | "success";
 type SubmitState = "idle" | "submitting" | "error";
 
@@ -60,40 +76,127 @@ type SubmitState = "idle" | "submitting" | "error";
 
 interface PublicRegistrationFormProps {
   academyId: string;
-  academyName: string;
+
   onBack: () => void;
+  /** Opens the status view with this reference filled in. */
+  onCheckStatus: (applicationId: string) => void;
 }
 
-export function PublicRegistrationForm({ academyId, academyName, onBack }: PublicRegistrationFormProps) {
-  const [step, setStep] = useState<Step>(1);
-  const [data, setData] = useState<RegistrationFormData>(INITIAL_DATA);
+// Typed data and the success reference are kept in sessionStorage so a refresh
+// does not wipe them. Typed data is removed after a successful submit.
+const DRAFT_KEY = "ak-pendaftaran-draft";
+const SUCCESS_KEY = "ak-pendaftaran-terkirim";
+
+interface SuccessRecord {
+  applicationId: string;
+  parentFirstName: string;
+  childFullName: string;
+}
+
+function readStoredJson<T>(key: string): T | null {
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredJson(key: string, value: unknown | null) {
+  try {
+    if (value === null) window.sessionStorage.removeItem(key);
+    else window.sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage can be unavailable (private mode, quota). The form still works.
+  }
+}
+
+const subscribeNothing = () => () => {};
+const returnTrue = () => true;
+const returnFalse = () => false;
+
+export function PublicRegistrationForm(props: PublicRegistrationFormProps) {
+  // False during SSR and hydration, true afterwards. The inner flow remounts
+  // once on the client, so restored data never causes a hydration mismatch.
+  const isClient = useSyncExternalStore(subscribeNothing, returnTrue, returnFalse);
+  const restored = isClient
+    ? {
+        data: readStoredJson<RegistrationFormData>(DRAFT_KEY),
+        success: readStoredJson<SuccessRecord>(SUCCESS_KEY),
+      }
+    : null;
+  return <RegistrationFlow key={isClient ? "client" : "server"} {...props} restored={restored} />;
+}
+
+function RegistrationFlow({
+  academyId,
+  onBack,
+  onCheckStatus,
+  restored,
+}: PublicRegistrationFormProps & {
+  restored: { data: RegistrationFormData | null; success: SuccessRecord | null } | null;
+}) {
+  const [step, setStep] = useState<Step>(restored?.success ? "success" : 1);
+  const [data, setData] = useState<RegistrationFormData>(restored?.data ?? INITIAL_DATA);
   const [errors, setErrors] = useState<Partial<Record<keyof RegistrationFormData, string>>>({});
   const [submitState, setSubmitState] = useState<SubmitState>("idle");
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [applicationId, setApplicationId] = useState<string | null>(null);
-  const idempotencyKeyRef = useRef<string>("");
+  const [success, setSuccess] = useState<SuccessRecord | null>(restored?.success ?? null);
+  const [copyStatus, setCopyStatus] = useState<string>("");
+  // Idempotency key tied to the exact body it was created for. A changed body
+  // gets a new key, so a corrected form is never stuck on a 409 from an old key.
+  const submissionRef = useRef<{ key: string; fingerprint: string } | null>(null);
 
   const update = (field: keyof RegistrationFormData, value: string) => {
-    setData((prev) => ({ ...prev, [field]: value }));
+    const next = { ...data, [field]: value };
+    setData(next);
+    writeStoredJson(DRAFT_KEY, next);
     setErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
+  const leaveSuccess = () => {
+    writeStoredJson(SUCCESS_KEY, null);
+    onBack();
+  };
+
+  const copyReference = async () => {
+    if (!success) return;
+    try {
+      await navigator.clipboard.writeText(success.applicationId);
+      setCopyStatus("Nomor disalin");
+    } catch {
+      setCopyStatus("Nomor tidak dapat disalin otomatis. Salin secara manual.");
+    }
+  };
+
+  /** Sets the field errors and moves focus to the first invalid input. */
+  const applyErrors = (e: Partial<Record<keyof RegistrationFormData, string>>, order: (keyof RegistrationFormData)[]) => {
+    setErrors(e);
+    const first = order.find((field) => e[field]);
+    if (first) document.getElementById(FIELD_IDS[first])?.focus();
+    return Object.keys(e).length === 0;
   };
 
   const validateStep1 = (): boolean => {
     const e: Partial<Record<keyof RegistrationFormData, string>> = {};
-    if (!data.parentFullName.trim()) e.parentFullName = "Nama orang tua wajib diisi";
-    if (!data.parentPhone.trim()) e.parentPhone = "Nomor telepon wajib diisi";
-    if (data.parentEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.parentEmail)) {
-      e.parentEmail = "Format email tidak valid";
+    const name = data.parentFullName.trim();
+    if (!name) e.parentFullName = "Nama orang tua wajib diisi.";
+    else if (name.length > 200) e.parentFullName = "Nama orang tua maksimal 200 karakter.";
+    const phone = data.parentPhone.trim();
+    if (!phone) e.parentPhone = "Nomor telepon wajib diisi.";
+    else if (normalizeIndonesianPhone(phone) === null) e.parentPhone = `Nomor telepon ${PHONE_RULE_MESSAGE}`;
+    if (data.parentEmail.trim() && !isValidEmail(data.parentEmail.trim())) {
+      e.parentEmail = "Email harus berupa alamat email yang valid.";
     }
-    setErrors(e);
-    return Object.keys(e).length === 0;
+    return applyErrors(e, ["parentFullName", "parentPhone", "parentEmail"]);
   };
 
   const validateStep2 = (): boolean => {
     const e: Partial<Record<keyof RegistrationFormData, string>> = {};
-    if (!data.childFullName.trim()) e.childFullName = "Nama anak wajib diisi";
-    setErrors(e);
-    return Object.keys(e).length === 0;
+    const name = data.childFullName.trim();
+    if (!name) e.childFullName = "Nama anak wajib diisi.";
+    else if (name.length > 200) e.childFullName = "Nama anak maksimal 200 karakter.";
+    return applyErrors(e, ["childFullName"]);
   };
 
   const handleNext = () => {
@@ -110,15 +213,11 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
     setSubmitState("submitting");
     setSubmitError(null);
     try {
-      if (!idempotencyKeyRef.current) {
-        idempotencyKeyRef.current = crypto.randomUUID();
-      }
       const body: Record<string, unknown> = {
         academyId,
         parentFullName: data.parentFullName.trim(),
         parentPhone: data.parentPhone.trim(),
         childFullName: data.childFullName.trim(),
-        idempotencyKey: idempotencyKeyRef.current,
       };
       if (data.parentEmail.trim()) body.parentEmail = data.parentEmail.trim();
       if (data.preferredContact) body.preferredContact = data.preferredContact;
@@ -126,6 +225,14 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
       if (data.classPreference.trim()) body.classPreference = data.classPreference.trim();
       if (data.preferredDay.trim()) body.preferredDay = data.preferredDay.trim();
       if (data.notes.trim()) body.notes = data.notes.trim();
+
+      // Same data keeps the same key (a lost response can be replayed safely).
+      // Changed data gets a new key.
+      const fingerprint = JSON.stringify(body);
+      if (!submissionRef.current || submissionRef.current.fingerprint !== fingerprint) {
+        submissionRef.current = { key: crypto.randomUUID(), fingerprint };
+      }
+      body.idempotencyKey = submissionRef.current.key;
 
       const res = await fetch("/api/public/register", {
         method: "POST",
@@ -135,24 +242,29 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
 
       if (res.ok || res.status === 201) {
         const json = (await res.json()) as { applicationId: string };
-        setApplicationId(json.applicationId);
+        const record: SuccessRecord = {
+          applicationId: json.applicationId,
+          parentFirstName: data.parentFullName.trim().split(/\s+/)[0] ?? "",
+          childFullName: data.childFullName.trim(),
+        };
+        // The typed data is no longer needed. The reference stays until the
+        // visitor leaves the success screen.
+        writeStoredJson(DRAFT_KEY, null);
+        writeStoredJson(SUCCESS_KEY, record);
+        setSuccess(record);
         setStep("success");
         return;
       }
 
-      const errData = (await res.json()) as { error?: { message?: string; detail?: string } };
-      if (res.status === 429) {
-        setSubmitError("Terlalu banyak percobaan pendaftaran. Silakan coba lagi nanti.");
-      } else if (res.status === 422) {
-        setSubmitError(errData.error?.detail ?? errData.error?.message ?? "Silakan periksa data yang dimasukkan.");
-      } else if (res.status === 409) {
-        setSubmitError("Pendaftaran dengan data ini mungkin sudah ada. Silakan hubungi akademi.");
+      const errData = (await res.json().catch(() => ({}))) as { error?: { message?: string; detail?: string } };
+      if (res.status === 422) {
+        setSubmitError(errData.error?.detail ?? errData.error?.message ?? "Periksa kembali data yang Anda isi.");
       } else {
-        setSubmitError(errData.error?.message ?? `Kesalahan ${res.status}`);
+        setSubmitError(errData.error?.message ?? "Pendaftaran belum dapat dikirim. Coba lagi beberapa saat.");
       }
       setSubmitState("error");
     } catch {
-      setSubmitError("Kesalahan jaringan. Silakan periksa koneksi dan coba lagi.");
+      setSubmitError("Koneksi terputus. Periksa jaringan Anda, lalu coba lagi.");
       setSubmitState("error");
     } finally {
       if (step !== "success") setSubmitState("idle");
@@ -160,18 +272,10 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
   };
 
   // ===== Success state =====
-  if (step === "success") {
+  if (step === "success" && success) {
     return (
-      <div className="min-h-screen bg-background">
-        <div className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
-          <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3 sm:px-6">
-            <p className="text-sm font-semibold">{academyName}</p>
-            <Button variant="ghost" size="sm" onClick={onBack} className="gap-2">
-              <ArrowLeft className="h-4 w-4" aria-hidden /> Kembali ke akademi
-            </Button>
-          </div>
-        </div>
-        <div className="mx-auto max-w-md px-4 py-16 sm:px-6">
+      <div className="bg-background">
+        <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
           <Card className="border-emerald-200 dark:border-emerald-900">
             <CardContent className="p-8 text-center">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950">
@@ -179,23 +283,37 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
               </div>
               <h2 className="mt-4 text-xl font-bold">Pendaftaran Terkirim!</h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Terima kasih, {data.parentFullName.split(" ")[0]}. Kami telah menerima pendaftaran untuk{" "}
-                <span className="font-medium text-foreground">{data.childFullName}</span>.
+                Terima kasih, {success.parentFirstName}. Kami telah menerima pendaftaran untuk{" "}
+                <span className="font-medium text-foreground">{success.childFullName}</span>.
               </p>
+              <p className="mt-2 text-sm text-muted-foreground">Akademi akan meninjau pendaftaran ini.</p>
               <div className="mt-4 rounded-lg bg-muted/50 p-3 text-left">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   Nomor Referensi
                 </p>
-                <p className="mt-1 font-mono text-xs text-muted-foreground">{applicationId}</p>
+                <p className="mt-1 break-all font-mono text-xs text-foreground">{success.applicationId}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={copyReference}
+                  aria-label="Salin nomor referensi"
+                  className="mt-3 h-11 w-full"
+                >
+                  Salin
+                </Button>
+                <p role="status" className="mt-2 min-h-5 text-xs text-muted-foreground">
+                  {copyStatus}
+                </p>
               </div>
-              <p className="mt-4 text-xs text-muted-foreground">
-                Tim kami akan meninjau pendaftaran dan menghubungi Anda dalam 1–2 hari kerja di{" "}
-                <span className="font-medium text-foreground">{data.parentPhone}</span>
-                {data.parentEmail && <> atau <span className="font-medium text-foreground">{data.parentEmail}</span></>}.
-              </p>
-              <Button variant="outline" className="mt-6 gap-2" onClick={onBack}>
-                <ArrowLeft className="h-4 w-4" aria-hidden /> Kembali ke Halaman Akademi
-              </Button>
+              <div className="mt-6 flex flex-col gap-3">
+                <Button type="button" className="h-11 w-full" onClick={() => onCheckStatus(success.applicationId)}>
+                  Cek Status Pendaftaran
+                </Button>
+                <Button variant="outline" className="h-11 w-full gap-2" onClick={leaveSuccess}>
+                  <ArrowLeft className="h-4 w-4" aria-hidden /> Kembali ke Halaman Akademi
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -210,17 +328,7 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
   ];
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* ===== Top Bar ===== */}
-      <div className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3 sm:px-6">
-          <p className="text-sm font-semibold">{academyName}</p>
-          <Button variant="ghost" size="sm" onClick={onBack} className="gap-2">
-            <ArrowLeft className="h-4 w-4" aria-hidden /> Batal
-          </Button>
-        </div>
-      </div>
-
+    <div className="bg-background">
       {/* ===== Progress Steps ===== */}
       <div className="mx-auto max-w-2xl px-4 pt-8 sm:px-6">
         <div className="flex items-center justify-center gap-2 sm:gap-4">
@@ -259,11 +367,11 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
       <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">
+            <h2 className="text-lg font-semibold leading-none tracking-tight">
               {step === 1 && "Informasi Orang Tua/Wali"}
               {step === 2 && "Informasi Anak"}
               {step === 3 && "Preferensi Kelas"}
-            </CardTitle>
+            </h2>
             <CardDescription>
               {step === 1 && "Beritahu kami tentang diri Anda agar kami dapat menghubungi Anda."}
               {step === 2 && "Beritahu kami tentang anak Anda yang ingin bergabung."}
@@ -285,11 +393,15 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
                       value={data.parentFullName}
                       onChange={(e) => update("parentFullName", e.target.value)}
                       placeholder="mis. Budi Santoso"
-                      className="pl-9"
+                      autoComplete="name"
+                      className="h-11 pl-9 text-base"
                       aria-invalid={!!errors.parentFullName}
+                      aria-describedby={errors.parentFullName ? "parent-name-error" : undefined}
                     />
                   </div>
-                  {errors.parentFullName && <p className="text-xs text-destructive">{errors.parentFullName}</p>}
+                  {errors.parentFullName && (
+                    <p id="parent-name-error" className="text-xs text-destructive">{errors.parentFullName}</p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -300,14 +412,20 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
                     <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                     <Input
                       id="parent-phone"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
                       value={data.parentPhone}
                       onChange={(e) => update("parentPhone", e.target.value)}
                       placeholder="+62 812 3456 7890"
-                      className="pl-9"
+                      className="h-11 pl-9 text-base"
                       aria-invalid={!!errors.parentPhone}
+                      aria-describedby={errors.parentPhone ? "parent-phone-error" : undefined}
                     />
                   </div>
-                  {errors.parentPhone && <p className="text-xs text-destructive">{errors.parentPhone}</p>}
+                  {errors.parentPhone && (
+                    <p id="parent-phone-error" className="text-xs text-destructive">{errors.parentPhone}</p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -317,14 +435,18 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
                     <Input
                       id="parent-email"
                       type="email"
+                      autoComplete="email"
                       value={data.parentEmail}
                       onChange={(e) => update("parentEmail", e.target.value)}
                       placeholder="orangtua@contoh.com"
-                      className="pl-9"
+                      className="h-11 pl-9 text-base"
                       aria-invalid={!!errors.parentEmail}
+                      aria-describedby={errors.parentEmail ? "parent-email-error" : undefined}
                     />
                   </div>
-                  {errors.parentEmail && <p className="text-xs text-destructive">{errors.parentEmail}</p>}
+                  {errors.parentEmail && (
+                    <p id="parent-email-error" className="text-xs text-destructive">{errors.parentEmail}</p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -333,7 +455,7 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
                     value={data.preferredContact}
                     onValueChange={(v) => update("preferredContact", v)}
                   >
-                    <SelectTrigger id="preferred-contact">
+                    <SelectTrigger id="preferred-contact" className="h-11 w-full">
                       <SelectValue placeholder="Pilih…" />
                     </SelectTrigger>
                     <SelectContent>
@@ -358,9 +480,14 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
                     value={data.childFullName}
                     onChange={(e) => update("childFullName", e.target.value)}
                     placeholder="mis. Andi Santoso"
+                    autoComplete="off"
+                    className="h-11 text-base"
                     aria-invalid={!!errors.childFullName}
+                    aria-describedby={errors.childFullName ? "child-name-error" : undefined}
                   />
-                  {errors.childFullName && <p className="text-xs text-destructive">{errors.childFullName}</p>}
+                  {errors.childFullName && (
+                    <p id="child-name-error" className="text-xs text-destructive">{errors.childFullName}</p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -368,6 +495,7 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
                   <Input
                     id="child-dob"
                     type="date"
+                    className="h-11 text-base"
                     value={data.childDateOfBirth}
                     onChange={(e) => update("childDateOfBirth", e.target.value)}
                     max={new Date().toISOString().split("T")[0]}
@@ -384,6 +512,7 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
                   <Label htmlFor="class-pref">Kelas yang Diinginkan (opsional)</Label>
                   <Input
                     id="class-pref"
+                    className="h-11 text-base"
                     value={data.classPreference}
                     onChange={(e) => update("classPreference", e.target.value)}
                     placeholder="mis. Semangat, Membara"
@@ -397,7 +526,7 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
                     value={data.preferredDay}
                     onValueChange={(v) => update("preferredDay", v === "none" ? "" : v)}
                   >
-                    <SelectTrigger id="preferred-day">
+                    <SelectTrigger id="preferred-day" className="h-11 w-full">
                       <SelectValue placeholder="Pilih…" />
                     </SelectTrigger>
                     <SelectContent>
@@ -428,7 +557,7 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
 
             {/* Submit error */}
             {submitError && (
-              <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
+              <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
                 <AlertCircle className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" aria-hidden />
                 <p className="text-sm text-destructive">{submitError}</p>
               </div>
@@ -436,22 +565,22 @@ export function PublicRegistrationForm({ academyId, academyName, onBack }: Publi
 
             {/* Navigation buttons */}
             <div className="flex items-center justify-between border-t pt-4">
-              {step > 1 ? (
-                <Button variant="outline" onClick={handleBack} className="gap-2">
+              {typeof step === "number" && step > 1 ? (
+                <Button variant="outline" onClick={handleBack} className="h-11 gap-2">
                   <ArrowLeft className="h-4 w-4" aria-hidden /> Kembali
                 </Button>
               ) : (
-                <span />
+                <Button variant="ghost" onClick={onBack} className="h-11 gap-2">Batal</Button>
               )}
-              {step < 3 ? (
-                <Button onClick={handleNext} className="gap-2">
+              {typeof step === "number" && step < 3 ? (
+                <Button onClick={handleNext} className="h-11 gap-2 bg-[#c8e600] font-bold text-[#08251a] hover:bg-[#d9f528]">
                   Lanjut <ArrowRight className="h-4 w-4" aria-hidden />
                 </Button>
               ) : (
                 <Button
                   onClick={handleSubmit}
                   disabled={submitState === "submitting"}
-                  className="gap-2 bg-emerald-600 hover:bg-emerald-700"
+                  className="h-11 gap-2 bg-[#c8e600] font-bold text-[#08251a] hover:bg-[#d9f528]"
                 >
                   {submitState === "submitting" ? (
                     <>

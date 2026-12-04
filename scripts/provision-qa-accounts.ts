@@ -52,7 +52,7 @@ async function main() {
     const academyId = academy.rows[0]?.id;
     if (!academyId) fail("No seeded academy found. Run `bun run db:seed` first.");
 
-    const prepared = [];
+    const prepared: (typeof ACCOUNTS[number] & { password: string; hash: string })[] = [];
     for (const account of ACCOUNTS) {
       const password = randomBytes(15).toString("base64url");
       const hash = await hashPassword(password);
@@ -160,10 +160,12 @@ async function main() {
   const kept = readFileSync(envPath, "utf8")
     .split(/\r?\n/)
     .filter((line) => !/^\s*QA_[A-Z_]+=/.test(line) && !line.startsWith("# QA test accounts"));
-  while (kept.length && kept[kept.length - 1].trim() === "") kept.pop();
+  while (kept.length && kept.at(-1)?.trim() === "") kept.pop();
   const block = ["", "# QA test accounts (written by scripts/provision-qa-accounts.ts; local/dev only)"];
   for (const key of ["ADMIN", "COACH", "PARENT"]) {
-    block.push(`QA_${key}_EMAIL=${creds[key].email}`, `QA_${key}_PASSWORD=${creds[key].password}`);
+    const account = creds[key];
+    if (!account) fail(`Missing credentials for ${key}.`);
+    block.push(`QA_${key}_EMAIL=${account.email}`, `QA_${key}_PASSWORD=${account.password}`);
   }
   writeFileSync(envPath, [...kept, ...block, ""].join("\n"), "utf8");
 
