@@ -2,11 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@node-rs/argon2"],
-  // output: "standalone" removed for Netlify compatibility.
-  // Netlify's Next.js Runtime handles routing via serverless functions;
-  // standalone output (a single server.js for self-hosting) conflicts with
-  // that model. The standard Next.js build output (.next/) works on Netlify,
-  // Vercel, and self-hosting (via `next start`).
+  // No output: "standalone". The standard build output (.next/) runs on
+  // Vercel and, through `next start`, in the Docker image.
   reactStrictMode: false,
   // Security headers for pages and API routes are set in src/proxy.ts (CSP
   // with a nonce, frame, referrer, and permissions policies, and HSTS in

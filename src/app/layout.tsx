@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -30,11 +31,16 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+// The CSP in src/proxy.ts uses a per-request nonce. Next.js can only attach
+// that nonce to its scripts when the page is rendered per request, so every
+// route opts out of static prerendering here. Without this, production pages
+// are built without a nonce and the browser blocks their scripts.
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  await connection();
   return (
     <html lang="id" suppressHydrationWarning>
       <body
