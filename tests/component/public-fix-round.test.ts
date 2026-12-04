@@ -117,7 +117,7 @@ test("config: the hero copy and highlight list match the fix round", () => {
 
 test("auth shell: public views come from the URL and link to them", () => {
   expect(authShell).toContain("publicViewFromParams");
-  expect(authShell).toContain('router.push("/domain?view=register")');
+  expect(authShell).toContain('router.push(publicHref("register"))');
   expect(authShell).toContain("searchParams.get(\"ref\")");
   expect(authShell).toContain("PublicNavbar");
   expect(authShell).toContain("PublicFooter");
