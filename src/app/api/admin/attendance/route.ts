@@ -8,6 +8,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { listAttendanceForStudent, listAttendanceForDateRange } from "@/lib/domain/attendance";
+import { idSchema } from "@/lib/validation/ids";
 
 const dateSchema = z.string().date();
 
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   // Validate query parameters.
   if (studentId) {
-    const studentCheck = z.string().uuid().safeParse(studentId);
+    const studentCheck = idSchema.safeParse(studentId);
     if (!studentCheck.success) {
       return NextResponse.json(
         { error: { code: "VALIDATION_FAILED", message: "Invalid studentId" } },

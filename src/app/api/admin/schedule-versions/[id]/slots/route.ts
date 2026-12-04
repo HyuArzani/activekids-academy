@@ -7,8 +7,8 @@ import { requireAcademyContext, newId } from "@/lib/domain/helpers";
 import { getDb } from "@/lib/db";
 import { writeAudit } from "@/lib/audit/writer";
 import type { Principal } from "@/lib/auth/principal";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 const createSchema = z.object({
   weekday: z.number().int().min(0).max(6),
   startTime: z.string().regex(/^\d{2}:\d{2}$/, "Start time must be HH:MM"),
@@ -30,7 +30,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: versionId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(versionId);
+  const uuidCheck = idSchema.safeParse(versionId);
   if (!uuidCheck.success) return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid version ID" } }, { status: 422 });
   const academyId = getAcademyIdFromQuery(request);
   return handleApiRequest(request, { role: "admin", academyId }, async (principal) => {
@@ -44,7 +44,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: versionId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(versionId);
+  const uuidCheck = idSchema.safeParse(versionId);
   if (!uuidCheck.success) return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid version ID" } }, { status: 422 });
   const academyId = getAcademyIdFromQuery(request);
   return handleApiRequest(request, { role: "admin", academyId, requireCsrf: true }, async (principal) => {

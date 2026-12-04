@@ -49,7 +49,7 @@ async function submitReg(email: string): Promise<string> {
   const { POST } = await import("@/app/api/public/register/route");
   const res = await POST(await makeRequest("/api/public/register", {
     method: "POST",
-    body: { academyId: ACADEMY_A_ID, parentFullName: "Some Parent", parentPhone: "+62 1", parentEmail: email, childFullName: "New Child", childDateOfBirth: "2015-01-01" },
+    body: { academyId: ACADEMY_A_ID, parentFullName: "Some Parent", parentPhone: "08000000001", parentEmail: email, childFullName: "New Child", childDateOfBirth: "2015-01-01" },
   }));
   const json = (await res.json()) as { applicationId: string };
   return json.applicationId;

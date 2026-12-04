@@ -14,11 +14,11 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, parseBody, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { createGuardianLink, listGuardianLinks } from "@/lib/domain/guardians";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 
 const createSchema = z.object({
-  guardianUserId: z.string().uuid(),
+  guardianUserId: idSchema,
   isPrimary: z.boolean().optional(),
   relationship: z.string().optional(),
 });
@@ -29,7 +29,7 @@ export async function POST(
 ): Promise<NextResponse> {
   const { id: studentId } = await context.params;
 
-  const uuidCheck = uuidSchema.safeParse(studentId);
+  const uuidCheck = idSchema.safeParse(studentId);
   if (!uuidCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid student ID format" } },
@@ -56,7 +56,7 @@ export async function GET(
 ): Promise<NextResponse> {
   const { id: studentId } = await context.params;
 
-  const uuidCheck = uuidSchema.safeParse(studentId);
+  const uuidCheck = idSchema.safeParse(studentId);
   if (!uuidCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid student ID format" } },

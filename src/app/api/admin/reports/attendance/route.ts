@@ -1,8 +1,8 @@
 /** GET /api/admin/reports/attendance?academyId=X&studentId=Y — per-student attendance report. */
 import { type NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { handleApiRequest, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { getPerStudentAttendanceReport } from "@/lib/domain/reports";
+import { idSchema } from "@/lib/validation/ids";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const academyId = getAcademyIdFromQuery(request);
@@ -13,7 +13,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       { status: 422 },
     );
   }
-  const studentCheck = z.string().uuid().safeParse(studentId);
+  const studentCheck = idSchema.safeParse(studentId);
   if (!studentCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid studentId" } },

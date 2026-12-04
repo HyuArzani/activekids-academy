@@ -8,11 +8,10 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { handleApiRequest, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { removeGuardianLink } from "@/lib/domain/guardians";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 
 export async function DELETE(
   request: NextRequest,
@@ -20,7 +19,7 @@ export async function DELETE(
 ): Promise<NextResponse> {
   const { id: studentId, linkId } = await context.params;
 
-  const studentIdCheck = uuidSchema.safeParse(studentId);
+  const studentIdCheck = idSchema.safeParse(studentId);
   if (!studentIdCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid student ID format" } },
@@ -28,7 +27,7 @@ export async function DELETE(
     );
   }
 
-  const linkIdCheck = uuidSchema.safeParse(linkId);
+  const linkIdCheck = idSchema.safeParse(linkId);
   if (!linkIdCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid link ID format" } },

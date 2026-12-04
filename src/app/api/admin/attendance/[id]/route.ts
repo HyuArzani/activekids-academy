@@ -3,8 +3,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, parseBody, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { getAttendance, updateAttendance } from "@/lib/domain/attendance";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 const statusSchema = z.enum(["present", "absent", "excused"]);
 const updateSchema = z
   .object({
@@ -20,7 +20,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: attendanceId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(attendanceId);
+  const uuidCheck = idSchema.safeParse(attendanceId);
   if (!uuidCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid attendance ID" } },
@@ -39,7 +39,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: attendanceId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(attendanceId);
+  const uuidCheck = idSchema.safeParse(attendanceId);
   if (!uuidCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid attendance ID" } },

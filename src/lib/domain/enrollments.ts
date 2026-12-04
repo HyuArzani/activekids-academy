@@ -29,6 +29,10 @@ import {
   newId,
   type EnrollmentRow,
 } from "./helpers";
+import {
+  addClassCoachesForStudent,
+  deactivateClassCoachesForStudent,
+} from "./coach-assignments";
 
 export interface CreateEnrollmentInput {
   studentId: string;
@@ -87,6 +91,7 @@ export async function createEnrollment(
        VALUES ($1, $2, $3, $4, NULL);`,
       [id, input.studentId, input.classId, input.effectiveFrom],
     );
+    await addClassCoachesForStudent(tx, input.studentId, input.classId);
 
     await writeAudit({
       tx,
@@ -143,6 +148,7 @@ export async function transferClass(
           WHERE id = $1;`,
         [current.id, closedTo],
       );
+      await deactivateClassCoachesForStudent(tx, input.studentId, current.class_id);
 
       await writeAudit({
         tx,
@@ -164,6 +170,7 @@ export async function transferClass(
        VALUES ($1, $2, $3, $4, NULL);`,
       [newEnrollmentId, input.studentId, input.newClassId, input.effectiveFrom],
     );
+    await addClassCoachesForStudent(tx, input.studentId, input.newClassId);
 
     await writeAudit({
       tx,
@@ -258,6 +265,7 @@ export async function endEnrollment(
         WHERE id = $1;`,
       [current.id, input.effectiveTo],
     );
+    await deactivateClassCoachesForStudent(tx, studentId, current.class_id);
 
     await writeAudit({
       tx,

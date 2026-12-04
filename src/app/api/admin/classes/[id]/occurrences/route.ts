@@ -1,12 +1,11 @@
 /** GET /api/admin/classes/:id/occurrences?academyId=X&fromDate=Y&toDate=Z — list occurrences for a class. */
 import { type NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { handleApiRequest, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { requireAcademyContext } from "@/lib/domain/helpers";
 import { getDb } from "@/lib/db";
 import type { Principal } from "@/lib/auth/principal";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 
 interface OccurrenceRow {
   id: string;
@@ -24,7 +23,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: classId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(classId);
+  const uuidCheck = idSchema.safeParse(classId);
   if (!uuidCheck.success) return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid class ID" } }, { status: 422 });
   const academyId = getAcademyIdFromQuery(request);
   const fromDate = request.nextUrl.searchParams.get("fromDate");

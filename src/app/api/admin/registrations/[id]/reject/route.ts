@@ -3,8 +3,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, parseBody, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { rejectRegistration } from "@/lib/domain/registration";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 const rejectSchema = z.object({
   reason: z.string().min(1, "Reason is required").max(2000),
 }).strict();
@@ -14,7 +14,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(id);
+  const uuidCheck = idSchema.safeParse(id);
   if (!uuidCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid application ID" } },

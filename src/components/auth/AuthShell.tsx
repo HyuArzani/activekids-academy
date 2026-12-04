@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Database, LogIn, KeyRound, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
 import { StudentListNoAccess } from "@/components/students/StudentList";
 import { ParentPortal } from "@/components/parent/ParentPortal";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -15,6 +14,8 @@ import { CoachPortal } from "@/components/coach/CoachPortal";
 import { AcademyLandingPage } from "@/components/public/AcademyLandingPage";
 import { PublicRegistrationForm } from "@/components/public/PublicRegistrationForm";
 import { PublicApplicationStatus } from "@/components/public/PublicApplicationStatus";
+import { PublicFooter, PublicNavbar } from "@/components/public/PublicSiteChrome";
+import { publicSiteConfig } from "@/config/public-site";
 
 interface SanitizedPrincipal {
   userId: string;
@@ -27,6 +28,19 @@ interface SanitizedPrincipal {
 type PortalRole = "admin" | "parent" | "coach";
 type AuthShellMode = "public" | PortalRole;
 type View = "loading" | "landing" | "loginForm" | "registerForm" | "applicationStatus" | "changePassword" | "loggedIn";
+type PublicView = "landing" | "loginForm" | "registerForm" | "applicationStatus";
+
+/**
+ * Public views live in the URL: `/domain?view=register`, `?view=status`
+ * (with `&ref=<id>`), and `?view=login`. No view means the landing page.
+ * Back, refresh, and deep links then show the same view.
+ */
+function publicViewFromParams(view: string | null): PublicView {
+  if (view === "register") return "registerForm";
+  if (view === "status") return "applicationStatus";
+  if (view === "login") return "loginForm";
+  return "landing";
+}
 
 interface FormState {
   loading: boolean;
@@ -58,19 +72,27 @@ function dashboardPathFor(
   return role ? `/${role}` : null;
 }
 
-export function AuthShell({
-  mode,
-  initialPublicView = "landing",
-  publicAcademyId = DEFAULT_LANDING_ACADEMY_ID,
-}: {
-  mode: AuthShellMode;
-  initialPublicView?: "landing" | "registerForm";
-  publicAcademyId?: string;
-}) {
+export function AuthShell({ mode }: { mode: AuthShellMode }) {
   const router = useRouter();
-  const [view, setView] = useState<View>(
-    mode === "public" ? initialPublicView : "loading",
+  const searchParams = useSearchParams();
+  // A public link may carry ?academyId=…; it is kept across the public views.
+  const publicAcademyId = searchParams.get("academyId") || DEFAULT_LANDING_ACADEMY_ID;
+  const publicHref = (target: "login" | "register" | "status") =>
+    `/domain?view=${target}${
+      publicAcademyId !== DEFAULT_LANDING_ACADEMY_ID
+        ? `&academyId=${encodeURIComponent(publicAcademyId)}`
+        : ""
+    }`;
+  const [stateView, setView] = useState<View>(
+    mode === "public" ? "landing" : "loading",
   );
+  // In public mode the view comes from the URL, except after a login, where
+  // the post-login states (change password, logged in) stay in state.
+  const isPostLogin = stateView === "changePassword" || stateView === "loggedIn";
+  const view: View =
+    mode === "public" && !isPostLogin
+      ? publicViewFromParams(searchParams.get("view"))
+      : stateView;
   const [principal, setPrincipal] = useState<SanitizedPrincipal | null>(null);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [loginState, setLoginState] = useState<FormState>(INITIAL_FORM);
@@ -150,6 +172,14 @@ export function AuthShell({
       }
       if (data.principal) {
         setPrincipal(data.principal);
+        const selectedMembership =
+          data.principal.memberships.find((membership) => membership.role === mode) ??
+          data.principal.memberships.find((membership) => membership.role === "admin") ??
+          data.principal.memberships.find((membership) => membership.role === "parent") ??
+          data.principal.memberships.find((membership) => membership.role === "coach");
+        if (selectedMembership) {
+          setSelectedAcademyId(selectedMembership.academyId);
+        }
         setView(data.principal.mustChangePassword ? "changePassword" : "loggedIn");
         setLoginForm({ email: "", password: "" });
         setLoginState({ loading: false, error: null, success: "Berhasil masuk" });
@@ -223,6 +253,14 @@ export function AuthShell({
       }
       if (data.principal) {
         setPrincipal(data.principal);
+        const selectedMembership =
+          data.principal.memberships.find((membership) => membership.role === mode) ??
+          data.principal.memberships.find((membership) => membership.role === "admin") ??
+          data.principal.memberships.find((membership) => membership.role === "parent") ??
+          data.principal.memberships.find((membership) => membership.role === "coach");
+        if (selectedMembership) {
+          setSelectedAcademyId(selectedMembership.academyId);
+        }
         setView("loggedIn");
         setPwForm({ currentPassword: "", newPassword: "" });
         setPwState({ loading: false, error: null, success: "Kata sandi diubah" });
@@ -236,10 +274,41 @@ export function AuthShell({
     return (
       <AcademyLandingPage
         academyId={publicAcademyId}
-        onLoginClick={() => setView("loginForm")}
-        onRegisterClick={() => setView("registerForm")}
-        onCheckStatusClick={() => setView("applicationStatus")}
+        onLoginClick={() => router.push(publicHref("login"))}
+        onRegisterClick={() => router.push(publicHref("register"))}
+        onCheckStatusClick={() => router.push(publicHref("status"))}
       />
+    );
+  }
+
+  // Registration and status use the public header and footer only, so the
+  // parent sees one header above the form (not the admin-style header too).
+  if (mode === "public" && (view === "registerForm" || view === "applicationStatus")) {
+    return (
+      <div className="flex min-h-screen flex-col bg-background text-foreground">
+        <PublicNavbar activePage="home" onLoginClick={() => router.push("/domain?view=login")} />
+        <main className="flex-1 pb-12">
+          {view === "registerForm" && (
+            <PublicRegistrationForm
+              academyId={publicAcademyId}
+              onBack={() => router.push("/")}
+              onCheckStatus={(applicationId) =>
+                router.push(`/domain?view=status&ref=${encodeURIComponent(applicationId)}`)
+              }
+            />
+          )}
+          {view === "applicationStatus" && (
+            <PublicApplicationStatus
+              onBack={() => router.push("/")}
+              onLoginClick={() => router.push("/domain?view=login")}
+              initialReference={searchParams.get("ref") ?? ""}
+              whatsappNumber={publicSiteConfig.contact.whatsapp}
+              hasContact={Boolean(publicSiteConfig.contact.phone || publicSiteConfig.contact.email || publicSiteConfig.contact.whatsapp)}
+            />
+          )}
+        </main>
+        <PublicFooter />
+      </div>
     );
   }
 
@@ -253,7 +322,7 @@ export function AuthShell({
             </div>
             <div>
               <h1 className="text-xl font-semibold leading-tight sm:text-2xl">
-                Futsal Academy Management System
+                ActiveKids Academy
               </h1>
               <p className="text-sm text-muted-foreground">
                 {mode === "admin" ? "Dasbor Admin" : mode === "parent" ? "Portal Wali" : mode === "coach" ? "Portal Pelatih" : "Akun Akademi"}
@@ -270,18 +339,6 @@ export function AuthShell({
               <p className="text-sm text-muted-foreground">Memuat sesi…</p>
             </CardContent>
           </Card>
-        )}
-
-        {view === "registerForm" && mode === "public" && (
-          <PublicRegistrationForm
-            academyId={publicAcademyId}
-            academyName="Futsal Academy"
-            onBack={() => setView("landing")}
-          />
-        )}
-
-        {view === "applicationStatus" && (
-          <PublicApplicationStatus onBack={() => setView("landing")} />
         )}
 
         {view === "loginForm" && (
@@ -336,7 +393,7 @@ export function AuthShell({
                   variant="ghost"
                   size="sm"
                   className="w-full"
-                  onClick={() => router.push("/domain")}
+                  onClick={() => router.push("/")}
                 >
                   ← Kembali ke halaman akademi
                 </Button>
@@ -437,7 +494,7 @@ export function AuthShell({
 
       {!isAuthenticatedDashboard && <footer className="border-t bg-card mt-auto">
         <div className="mx-auto max-w-5xl px-4 py-4 text-xs text-muted-foreground sm:px-6">
-          Futsal Academy Management System · Argon2id + opaque session tokens + CSRF + DB-backed rate limiting
+          ActiveKids Academy
         </div>
       </footer>}
     </div>

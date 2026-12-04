@@ -3,8 +3,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, parseBody, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { updatePackagePlan } from "@/lib/domain/packages";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 const updateSchema = z.object({
   name: z.string().min(1).optional(),
   sessionCount: z.number().int().positive().optional(),
@@ -16,7 +16,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(id);
+  const uuidCheck = idSchema.safeParse(id);
   if (!uuidCheck.success) return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid ID format" } }, { status: 422 });
   const academyId = getAcademyIdFromQuery(request);
   return handleApiRequest(request, { role: "admin", academyId, requireCsrf: true }, async (principal) => {

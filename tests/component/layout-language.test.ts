@@ -42,18 +42,14 @@ test("layout: OpenGraph + Twitter descriptions are Indonesian", () => {
   expect(SRC).not.toContain('"Phase 1 foundation"');
 });
 
-test("layout: preserved metadata properties unchanged", () => {
-  // Title is a proper name — intentionally English.
-  expect(SRC).toContain('title: "Futsal Academy Management System"');
-  // Keywords preserved.
-  expect(SRC).toContain("futsal");
-  expect(SRC).toContain("academy");
-  // Authors preserved.
-  expect(SRC).toContain("Futsal Academy");
-  // Icons preserved.
-  expect(SRC).toContain("z-cdn.chatglm.cn");
-  // OpenGraph title + siteName + type preserved.
-  expect(SRC).toContain("siteName: \"Futsal Academy\"");
+test("layout: metadata uses ActiveKids Academy and the local icon", () => {
+  expect(SRC).toContain('title: "ActiveKids Academy"');
+  // Template keywords removed; the icon comes from src/app/icon.svg.
+  expect(SRC).not.toContain("keywords:");
+  expect(SRC).not.toContain("z-cdn.chatglm.cn");
+  expect(SRC).toContain("authors:");
+  // OpenGraph title + siteName + type.
+  expect(SRC).toContain("siteName: \"ActiveKids Academy\"");
   expect(SRC).toContain("type: \"website\"");
   // Twitter card preserved.
   expect(SRC).toContain("summary_large_image");

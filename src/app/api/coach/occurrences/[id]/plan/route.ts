@@ -4,8 +4,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, getAcademyIdFromQuery, parseBody } from "@/lib/api/handler";
 import { getCoachPlan, upsertCoachPlan } from "@/lib/domain/training-plans";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 const upsertSchema = z.object({
   title: z.string().min(1).max(200),
   content: z.string().min(1).max(10000),
@@ -17,7 +17,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id } = await context.params;
-  if (!uuidSchema.safeParse(id).success) {
+  if (!idSchema.safeParse(id).success) {
     return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid occurrence ID" } }, { status: 422 });
   }
   const academyId = getAcademyIdFromQuery(request);
@@ -31,7 +31,7 @@ export async function PUT(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id } = await context.params;
-  if (!uuidSchema.safeParse(id).success) {
+  if (!idSchema.safeParse(id).success) {
     return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid occurrence ID" } }, { status: 422 });
   }
   const academyId = getAcademyIdFromQuery(request);

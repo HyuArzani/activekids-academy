@@ -4,10 +4,10 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, parseBody, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { parentAssignMakeup } from "@/lib/domain/entitlements";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 const makeupSchema = z.object({
-  destinationOccurrenceId: z.string().uuid(),
+  destinationOccurrenceId: idSchema,
   reason: z.string().max(500).optional(),
 });
 
@@ -16,7 +16,7 @@ export async function POST(
   context: { params: Promise<{ studentId: string; entitlementId: string }> },
 ): Promise<NextResponse> {
   const { entitlementId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(entitlementId);
+  const uuidCheck = idSchema.safeParse(entitlementId);
   if (!uuidCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid entitlement ID" } },

@@ -8,14 +8,15 @@ import { recordPayment, listPaymentsForStudent } from "@/lib/domain/payments";
 import { requireAcademyContext } from "@/lib/domain/helpers";
 import { getDb } from "@/lib/db";
 import type { Principal } from "@/lib/auth/principal";
+import { idSchema } from "@/lib/validation/ids";
 
 const recordSchema = z.object({
-  studentId: z.string().uuid(),
-  packagePlanId: z.string().uuid(),
+  studentId: idSchema,
+  packagePlanId: idSchema,
   amount: z.number().positive({ message: "Amount must be greater than zero" }),
   paymentMethod: z.enum(["cash", "bank_transfer"]),
   paymentDate: z.string().date(),
-  payerGuardianUserId: z.string().uuid().optional(),
+  payerGuardianUserId: idSchema.optional(),
   payerName: z.string().min(1).max(200).optional(),
   referenceNumber: z.string().max(100).optional(),
   notes: z.string().max(2000).optional(),
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   // existing UI/tests that always pass studentId).
 
   if (studentId) {
-    const studentCheck = z.string().uuid().safeParse(studentId);
+    const studentCheck = idSchema.safeParse(studentId);
     if (!studentCheck.success) {
       return NextResponse.json(
         { error: { code: "VALIDATION_FAILED", message: "Invalid studentId" } },

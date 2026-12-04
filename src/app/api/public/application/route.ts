@@ -25,24 +25,22 @@
  * getClientIp import was removed as unused.
  */
 import { type NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
+import { isUuidShape } from "@/lib/domain/public-validation";
 import { getDb } from "@/lib/db";
-import { toSafeResponse } from "@/lib/errors";
+import { publicErrorResponse } from "@/lib/domain/public-http";
 
-const uuidSchema = z.string().uuid();
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const id = request.nextUrl.searchParams.get("id");
   if (!id) {
     return NextResponse.json(
-      { error: { code: "VALIDATION_FAILED", message: "Application ID is required" } },
+      { error: { code: "VALIDATION_FAILED", message: "ID pendaftaran wajib diisi." } },
       { status: 422 },
     );
   }
-  const idCheck = uuidSchema.safeParse(id);
-  if (!idCheck.success) {
+  if (!isUuidShape(id)) {
     return NextResponse.json(
-      { error: { code: "VALIDATION_FAILED", message: "Invalid application ID format" } },
+      { error: { code: "VALIDATION_FAILED", message: "ID pendaftaran tidak valid." } },
       { status: 422 },
     );
   }
@@ -67,7 +65,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       | undefined;
     if (!row) {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Application not found. Please check your reference ID." } },
+        { error: { code: "NOT_FOUND", message: "Pendaftaran tidak ditemukan. Periksa kembali nomor referensi Anda." } },
         { status: 404 },
       );
     }
@@ -84,7 +82,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       },
     });
   } catch (err) {
-    const safe = toSafeResponse(err);
-    return NextResponse.json(safe.body, { status: safe.status });
+    return publicErrorResponse(err);
   }
 }

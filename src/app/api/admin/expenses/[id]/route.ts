@@ -4,8 +4,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, parseBody, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { getExpense, updateExpenseNote } from "@/lib/domain/expenses";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
 const patchSchema = z.object({
   note: z.string().max(2000).nullable(),
 }).strict(); // reject amount/category/incurredOn — immutable post-create
@@ -15,7 +15,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: expenseId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(expenseId);
+  const uuidCheck = idSchema.safeParse(expenseId);
   if (!uuidCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid expense ID" } },
@@ -34,7 +34,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: expenseId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(expenseId);
+  const uuidCheck = idSchema.safeParse(expenseId);
   if (!uuidCheck.success) {
     return NextResponse.json(
       { error: { code: "VALIDATION_FAILED", message: "Invalid expense ID" } },

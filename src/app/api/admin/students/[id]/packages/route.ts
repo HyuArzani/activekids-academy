@@ -3,16 +3,16 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiRequest, parseBody, getAcademyIdFromQuery } from "@/lib/api/handler";
 import { purchasePackage, listStudentPackages } from "@/lib/domain/packages";
+import { idSchema } from "@/lib/validation/ids";
 
-const uuidSchema = z.string().uuid();
-const purchaseSchema = z.object({ packagePlanId: z.string().uuid() });
+const purchaseSchema = z.object({ packagePlanId: idSchema });
 
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: studentId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(studentId);
+  const uuidCheck = idSchema.safeParse(studentId);
   if (!uuidCheck.success) return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid student ID" } }, { status: 422 });
   const academyId = getAcademyIdFromQuery(request);
   return handleApiRequest(request, { role: "admin", academyId, requireCsrf: true }, async (principal) => {
@@ -28,7 +28,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id: studentId } = await context.params;
-  const uuidCheck = uuidSchema.safeParse(studentId);
+  const uuidCheck = idSchema.safeParse(studentId);
   if (!uuidCheck.success) return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "Invalid student ID" } }, { status: 422 });
   const academyId = getAcademyIdFromQuery(request);
   return handleApiRequest(request, { role: "admin", academyId }, async (principal) => {

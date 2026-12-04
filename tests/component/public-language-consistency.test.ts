@@ -62,7 +62,7 @@ test("PublicRegistrationForm: key Indonesian strings are present", () => {
   expect(src).toContain("Nama orang tua wajib diisi");
   expect(src).toContain("Nomor telepon wajib diisi");
   expect(src).toContain("Nama anak wajib diisi");
-  expect(src).toContain("Format email tidak valid");
+  expect(src).toContain("Email harus berupa alamat email yang valid.");
   // Day names (Indonesian).
   expect(src).toContain("Minggu");
   expect(src).toContain("Senin");
@@ -99,7 +99,7 @@ test("PublicApplicationStatus: key indonesian strings are present", () => {
   const src = readSource("public/PublicApplicationStatus.tsx");
   expect(src).toContain("Cek Status Pendaftaran");
   expect(src).toContain("Nomor Referensi Pendaftaran");
-  expect(src).toContain("Kembali ke Akademi");
+  expect(src).toContain("Kembali ke halaman akademi");
   expect(src).toContain("Pendaftaran tidak ditemukan");
   // Status display values (translated, while the code still uses
   // "pending"/"approved"/"rejected" for comparisons).
@@ -205,8 +205,7 @@ test("public pages: technical identifiers remain in English", () => {
   expect(regSrc).toContain("WhatsApp");
 
   const authSrc = readSource("auth/AuthShell.tsx");
-  // Script reference — a technical identifier, kept as-is.
-  expect(authSrc).toContain("scripts/provision-admin.ts");
-  // Footer security summary — developer-facing, kept as-is.
-  expect(authSrc).toContain("Argon2id");
+  // Developer-facing text (script names, password hashing) is not shown to visitors.
+  expect(authSrc).not.toContain("scripts/provision-admin.ts");
+  expect(authSrc).not.toContain("Argon2id");
 });

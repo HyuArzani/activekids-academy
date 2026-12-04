@@ -55,8 +55,15 @@ import {
   newId,
 } from "./helpers";
 import { createStudent } from "./students";
+import { isIdShape } from "@/lib/validation/ids";
+import { addClassCoachesForStudent } from "./coach-assignments";
 import { createEnrollment } from "./enrollments";
 import { hashPassword, paramsToJson } from "@/lib/auth/password";
+import {
+  isUuidShape,
+  normalizeIndonesianPhone,
+  PHONE_RULE_MESSAGE,
+} from "./public-validation";
 
 // === Types ===============================================================
 
@@ -119,15 +126,26 @@ export async function submitRegistration(
   db: DbClient = getDb(),
 ): Promise<{ applicationId: string; replayed: boolean }> {
   // Validate required fields.
-  if (!input.academyId) throw Err.validation("Academy ID is required.");
-  if (!input.parentFullName || input.parentFullName.trim() === "") {
-    throw Err.validation("Parent full name is required.");
+  if (!input.academyId || !isUuidShape(input.academyId)) {
+    throw Err.validation("ID akademi tidak valid.");
   }
-  if (!input.parentPhone || input.parentPhone.trim() === "") {
-    throw Err.validation("Parent phone number is required.");
+  if (!input.parentFullName || input.parentFullName.trim() === "") {
+    throw Err.validation("Nama orang tua wajib diisi.");
+  }
+  if (!input.parentPhone || normalizeIndonesianPhone(input.parentPhone) === null) {
+    throw Err.validation(`Nomor telepon ${PHONE_RULE_MESSAGE}`);
   }
   if (!input.childFullName || input.childFullName.trim() === "") {
-    throw Err.validation("Child full name is required.");
+    throw Err.validation("Nama anak wajib diisi.");
+  }
+
+  // Unknown academy: 404, not a database foreign-key conflict.
+  const academy = await db.query<{ id: string }>(
+    `SELECT id FROM academies WHERE id = $1 LIMIT 1;`,
+    [input.academyId],
+  );
+  if (academy.rows.length === 0) {
+    throw Err.notFound("Akademi tidak ditemukan.");
   }
 
   const bodyHash = input.idempotencyKey ? computeBodyHash(input) : null;
@@ -149,7 +167,7 @@ export async function submitRegistration(
         return { applicationId: existingRow.id, replayed: true };
       }
       throw Err.conflict(
-        "Idempotency key was already used with different request data.",
+        "Kunci pengiriman ini sudah dipakai untuk data lain. Muat ulang formulir lalu kirim lagi.",
         "idempotency_key_reuse",
       );
     }
@@ -182,7 +200,7 @@ export async function submitRegistration(
     const decision = await checkAndRecordRegistrationRateLimit(db, clientIp);
     if (!decision.allowed) {
       throw Err.rateLimited(
-        `Too many registration attempts from this IP. Try again in ${decision.retryAfterSeconds} seconds.`,
+        `Terlalu banyak percobaan pendaftaran dari jaringan ini. Coba lagi dalam ${decision.retryAfterSeconds} detik.`,
       );
     }
   } else {
@@ -201,7 +219,7 @@ export async function submitRegistration(
     );
     if (!decision.allowed) {
       throw Err.rateLimited(
-        `Too many registration attempts. Please try again in ${decision.retryAfterSeconds} seconds.`,
+        `Terlalu banyak percobaan pendaftaran. Coba lagi dalam ${decision.retryAfterSeconds} detik.`,
       );
     }
   }
@@ -222,7 +240,7 @@ export async function submitRegistration(
           return { applicationId: row.id, replayed: true };
         }
         throw Err.conflict(
-          "Idempotency key was already used with different request data.",
+          "Kunci pengiriman ini sudah dipakai untuk data lain. Muat ulang formulir lalu kirim lagi.",
           "idempotency_key_reuse",
         );
       }
@@ -476,8 +494,7 @@ export async function approveRegistration(
       // Validate UUID format before querying the uuid column. The regex
       // matches RFC 4122 UUIDs (8-4-4-4-12 hex digits). Non-matching
       // strings skip the id lookup and go straight to name matching.
-      const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/;
-      if (UUID_RE.test(app.class_preference)) {
+      if (isIdShape(app.class_preference)) {
         const idResult = await tx.query<{ id: string }>(
           `SELECT id FROM classes WHERE id = $1 AND academy_id = $2 LIMIT 1;`,
           [app.class_preference, academyId],
@@ -511,6 +528,7 @@ export async function approveRegistration(
            VALUES ($1, $2, $3, $4);`,
           [newId(), studentId, classId, today],
         );
+        await addClassCoachesForStudent(tx, studentId, classId);
         await writeAudit({
           tx, academyId, actorUserId: principal.userId,
           action: "enrollment.create_from_registration",

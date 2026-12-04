@@ -1,13 +1,10 @@
-const unsplash = (photoId: string, width = 1400) =>
-  `https://images.unsplash.com/${photoId}?auto=format&fit=crop&w=${width}&q=85`;
-
 export const publicSiteConfig = {
-  academyName: "Futsal Academy",
+  academyName: "ActiveKids Academy",
   logo: {
-    text: "FUTSAL",
+    text: "ACTIVEKIDS",
     subtext: "ACADEMY",
     image: "",
-    imageAlt: "Futsal Academy",
+    imageAlt: "ActiveKids Academy",
   },
   contact: {
     email: "",
@@ -22,16 +19,16 @@ export const publicSiteConfig = {
   landing: {
     hero: {
       eyebrow: "Akademi futsal untuk generasi hebat",
-      title: "PLAY. LEARN.",
-      accentTitle: "GROW.",
+      title: "MAIN. BELAJAR.",
+      accentTitle: "BERKEMBANG.",
+      ctaText: "Gabung Sekarang",
       description:
         "Lebih dari sekadar futsal. Tempat anak belajar, berkembang, membangun karakter, dan meraih potensi terbaiknya.",
-      image: unsplash("photo-1521412644187-c49fa049e84d"),
+      image: "",
       imageAlt: "Pemain berlatih dan bermain sepak bola di lapangan",
       videoId: "",
     },
     highlights: [
-      { icon: "trophy", title: "Pelatih Berpengalaman" },
       { icon: "chart", title: "Program Latihan Terstruktur" },
       { icon: "shield", title: "Pengembangan Karakter" },
       { icon: "users", title: "Lingkungan Latihan Positif" },
@@ -41,31 +38,31 @@ export const publicSiteConfig = {
         name: "SEMANGAT",
         description:
           "Program pembinaan untuk membangun dasar kemampuan futsal, kepercayaan diri, dan semangat belajar.",
-        ageGroup: "Informasi kelompok usia menyusul",
-        image: unsplash("photo-1517466787929-bc90951d0974", 900),
+        ageGroup: "Kelompok usia dasar",
+        image: "",
         imageAlt: "Latihan dasar futsal bersama tim",
       },
       {
         name: "MEMBARA",
         description:
           "Program pengembangan kemampuan teknik, permainan, kerja sama, dan pemahaman permainan.",
-        ageGroup: "Informasi kelompok usia menyusul",
-        image: unsplash("photo-1508098682722-e99c43a406b2", 900),
+        ageGroup: "Kelompok usia berkembang",
+        image: "",
         imageAlt: "Pemain futsal berlatih teknik bersama",
       },
       {
         name: "ADVANCE",
         description:
           "Program pengembangan lanjutan untuk meningkatkan kualitas teknik, taktik, dan kesiapan bertanding.",
-        ageGroup: "Informasi kelompok usia menyusul",
-        image: unsplash("photo-1574629810360-7efbbe195018", 900),
+        ageGroup: "Kelompok usia lanjutan",
+        image: "",
         imageAlt: "Lapangan olahraga untuk latihan lanjutan",
       },
     ],
     about: {
-      image: unsplash("photo-1526232761682-d26e03ac148e"),
+      image: "",
       imageAlt: "Pelatih mendampingi pemain muda saat latihan",
-      title: "BUILDING BETTER PLAYERS, TOGETHER",
+      title: "MEMBANGUN PEMAIN LEBIH BAIK, BERSAMA",
       description:
         "Kami menghadirkan pengalaman belajar futsal yang terarah dan menyenangkan. Dengan pendampingan yang positif, setiap anak mendapat ruang untuk mencoba, bertumbuh, dan menemukan potensinya.",
       mission:
@@ -79,15 +76,15 @@ export const publicSiteConfig = {
     },
     trainingPhotos: [
       {
-        image: unsplash("photo-1517466787929-bc90951d0974", 900),
+        image: "",
         alt: "Pemain melakukan latihan teknik di lapangan",
       },
       {
-        image: unsplash("photo-1521412644187-c49fa049e84d", 900),
+        image: "",
         alt: "Suasana latihan sepak bola bersama",
       },
       {
-        image: unsplash("photo-1508098682722-e99c43a406b2", 900),
+        image: "",
         alt: "Latihan permainan tim di lapangan",
       },
     ],
@@ -96,111 +93,86 @@ export const publicSiteConfig = {
       title: "Aksi dan Kegiatan Latihan",
       description:
         "Lihat lebih dekat semangat belajar dan suasana latihan di lapangan.",
-      thumbnail: unsplash("photo-1574629810360-7efbbe195018"),
+      thumbnail: "",
       thumbnailAlt: "Lapangan futsal sebagai pratinjau video latihan",
     },
   },
   coaches: {
-    heroImage: unsplash("photo-1526232761682-d26e03ac148e"),
+    heroImage: "",
     heroImageAlt: "Pelatih mendampingi pemain muda saat latihan futsal",
-    profiles: [
-      {
-        name: "Coach 01",
-        position: "Posisi pelatih akan diperbarui",
-        biography:
-          "Profil pelatih akan diperbarui setelah informasi dan foto resmi tersedia.",
-        experience: "Informasi pengalaman segera hadir",
-        portrait: unsplash("photo-1500648767791-00dcc994a43e", 700),
-      },
-      {
-        name: "Coach 02",
-        position: "Posisi pelatih akan diperbarui",
-        biography:
-          "Profil pelatih akan diperbarui setelah informasi dan foto resmi tersedia.",
-        experience: "Informasi pengalaman segera hadir",
-        portrait: unsplash("photo-1506794778202-cad84cf45f1d", 700),
-      },
-      {
-        name: "Coach 03",
-        position: "Posisi pelatih akan diperbarui",
-        biography:
-          "Profil pelatih akan diperbarui setelah informasi dan foto resmi tersedia.",
-        experience: "Informasi pengalaman segera hadir",
-        portrait: unsplash("photo-1507003211169-0a1dd7228f2d", 700),
-      },
-    ],
+    profiles: [],
     philosophy: [
       {
         icon: "activity",
-        title: "Learn Through Practice",
+        title: "Belajar Lewat Latihan",
         description:
           "Kemampuan tumbuh dari latihan yang konsisten, menyenangkan, dan sesuai tahap perkembangan.",
       },
       {
         icon: "shield",
-        title: "Discipline and Respect",
+        title: "Disiplin dan Hormat",
         description:
           "Membangun kebiasaan disiplin, saling menghargai, dan bertanggung jawab.",
       },
       {
         icon: "users",
-        title: "Teamwork and Sportsmanship",
+        title: "Kerja Sama dan Sportivitas",
         description:
           "Belajar bekerja sama, mendukung teman, dan bermain dengan sikap sportif.",
       },
       {
         icon: "sparkles",
-        title: "Confidence and Development",
+        title: "Percaya Diri dan Perkembangan",
         description:
           "Memberi setiap pemain ruang untuk mencoba, percaya diri, dan berkembang.",
       },
     ],
     trainingPhotos: [
       {
-        image: unsplash("photo-1521412644187-c49fa049e84d", 900),
+        image: "",
         alt: "Pelatih memandu pemain saat latihan teknik",
         caption: "Latihan teknik",
       },
       {
-        image: unsplash("photo-1517466787929-bc90951d0974", 900),
+        image: "",
         alt: "Pemain berlatih bersama di lapangan",
         caption: "Latihan bersama",
       },
       {
-        image: unsplash("photo-1526232761682-d26e03ac148e", 900),
+        image: "",
         alt: "Pendampingan pelatih di lapangan",
         caption: "Pendampingan pelatih",
       },
       {
-        image: unsplash("photo-1508098682722-e99c43a406b2", 900),
+        image: "",
         alt: "Tim melakukan latihan permainan",
         caption: "Permainan tim",
       },
     ],
     trainingVideos: [
       {
-        title: "Training Session 01",
+        title: "Sesi Latihan 01",
         description: "Cuplikan sesi latihan akademi.",
         videoId: "",
-        thumbnail: unsplash("photo-1574629810360-7efbbe195018", 900),
+        thumbnail: "",
       },
       {
-        title: "Technical Training",
+        title: "Latihan Teknik",
         description: "Latihan teknik dan penguasaan bola.",
         videoId: "",
-        thumbnail: unsplash("photo-1517466787929-bc90951d0974", 900),
+        thumbnail: "",
       },
       {
-        title: "Team Practice",
+        title: "Latihan Bersama",
         description: "Membangun komunikasi dan kerja sama tim.",
         videoId: "",
-        thumbnail: unsplash("photo-1521412644187-c49fa049e84d", 900),
+        thumbnail: "",
       },
       {
-        title: "Match Preparation",
+        title: "Persiapan Pertandingan",
         description: "Persiapan permainan bersama tim pelatih.",
         videoId: "",
-        thumbnail: unsplash("photo-1508098682722-e99c43a406b2", 900),
+        thumbnail: "",
       },
     ],
   },

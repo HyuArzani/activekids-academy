@@ -65,7 +65,7 @@ afterEach(async () => {
 const REG_BODY = {
   academyId: ACADEMY_A_ID,
   parentFullName: "IP Test Parent",
-  parentPhone: "+62 123",
+  parentPhone: "08000000002",
   parentEmail: undefined,
   childFullName: "IP Test Child",
   childDateOfBirth: "2015-01-01",

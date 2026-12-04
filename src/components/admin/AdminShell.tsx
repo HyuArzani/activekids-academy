@@ -1729,6 +1729,9 @@ function ClassDetail({ classId, academyId, onBack }: {
         </Card>
       )}
 
+      {/* Coaches */}
+      <ClassCoaches classId={classId} academyId={academyId} />
+
       {/* Dialogs */}
       {showCreateVersion && (
         <CreateVersionDialog open={showCreateVersion} onClose={() => setShowCreateVersion(false)} classId={classId} academyId={academyId} onCreated={() => { setShowCreateVersion(false); refetch(); }} />
@@ -1740,6 +1743,169 @@ function ClassDetail({ classId, academyId, onBack }: {
         <GenerateDialog open={showGenerate} onClose={() => setShowGenerate(false)} classId={classId} academyId={academyId} onGenerated={(msg) => { setShowGenerate(false); setGenResult(msg); refetch(); }} />
       )}
     </div>
+  );
+}
+
+// === Class coaches (Pelatih) ============================================
+
+interface CoachOption {
+  userId: string;
+  fullName: string | null;
+  email: string;
+}
+
+function coachDisplayName(c: CoachOption): string {
+  return c.fullName && c.fullName.trim() !== "" ? c.fullName : c.email;
+}
+
+type CoachesResult =
+  | { ok: true; coaches: CoachOption[]; assigned: CoachOption[] }
+  | { ok: false; message: string };
+
+async function fetchClassCoaches(classId: string, academyId: string): Promise<CoachesResult> {
+  try {
+    const res = await fetch(`/api/admin/classes/${classId}/coaches?academyId=${academyId}`, { credentials: "same-origin" });
+    const data = (await res.json()) as { coaches?: CoachOption[]; assigned?: CoachOption[]; error?: { message?: string } };
+    if (!res.ok) return { ok: false, message: data.error?.message ?? `Kesalahan ${res.status}` };
+    return { ok: true, coaches: data.coaches ?? [], assigned: data.assigned ?? [] };
+  } catch {
+    return { ok: false, message: "Kesalahan jaringan" };
+  }
+}
+
+function ClassCoaches({ classId, academyId }: { classId: string; academyId: string }) {
+  const [coaches, setCoaches] = useState<CoachOption[]>([]);
+  const [assigned, setAssigned] = useState<CoachOption[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [selected, setSelected] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const applyResult = useCallback((r: CoachesResult) => {
+    if (r.ok) {
+      setCoaches(r.coaches);
+      setAssigned(r.assigned);
+      setStatus("ready");
+    } else {
+      setErrorMsg(r.message);
+      setStatus("error");
+    }
+  }, []);
+
+  const reload = useCallback(() => {
+    void fetchClassCoaches(classId, academyId).then(applyResult);
+  }, [classId, academyId, applyResult]);
+
+  useEffect(() => {
+    let active = true;
+    void fetchClassCoaches(classId, academyId).then((r) => { if (active) applyResult(r); });
+    return () => { active = false; };
+  }, [classId, academyId, applyResult]);
+
+  const available = coaches.filter((c) => !assigned.some((a) => a.userId === c.userId));
+
+  const handleAdd = async () => {
+    if (!selected) return;
+    setSubmitting(true);
+    try {
+      const res = await adminFetch(`/api/admin/classes/${classId}/coaches?academyId=${academyId}`, "POST", { coachUserId: selected });
+      if (res.ok) {
+        toast({ title: "Pelatih ditambahkan" });
+        setSelected("");
+        reload();
+        return;
+      }
+      const data = (await res.json()) as { error?: { message?: string } };
+      toast({ title: "Gagal menambah pelatih", description: data.error?.message ?? `Kesalahan ${res.status}`, variant: "destructive" });
+    } catch {
+      toast({ title: "Gagal menambah pelatih", description: "Kesalahan jaringan", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRemove = async (coachUserId: string) => {
+    setSubmitting(true);
+    try {
+      const res = await adminFetch(`/api/admin/classes/${classId}/coaches?academyId=${academyId}`, "DELETE", { coachUserId });
+      if (res.ok) {
+        toast({ title: "Pelatih dilepas dari kelas" });
+        reload();
+        return;
+      }
+      const data = (await res.json()) as { error?: { message?: string } };
+      toast({ title: "Gagal melepas pelatih", description: data.error?.message ?? `Kesalahan ${res.status}`, variant: "destructive" });
+    } catch {
+      toast({ title: "Gagal melepas pelatih", description: "Kesalahan jaringan", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Pelatih</CardTitle>
+        <CardDescription>Pelatih melihat sesi dan siswa kelas ini. Pelatih baru tercatat untuk siswa yang sudah terdaftar di kelas.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {status === "loading" && (
+          <div className="flex items-center gap-3">
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
+            <p className="text-sm text-muted-foreground">Memuat pelatih…</p>
+          </div>
+        )}
+        {status === "error" && (
+          <div className="flex items-center gap-3">
+            <p className="text-sm text-destructive">{errorMsg ?? "Gagal memuat pelatih"}</p>
+            <Button variant="outline" size="sm" onClick={() => { setStatus("loading"); reload(); }}>Coba lagi</Button>
+          </div>
+        )}
+        {status === "ready" && (
+          <>
+            {assigned.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Belum ada pelatih untuk kelas ini.</p>
+            ) : (
+              <div className="space-y-2">
+                {assigned.map((c) => (
+                  <div key={c.userId} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+                    <div>
+                      <p className="font-medium">{coachDisplayName(c)}</p>
+                      {c.fullName && <p className="text-muted-foreground">{c.email}</p>}
+                    </div>
+                    <Button variant="ghost" size="sm" disabled={submitting} onClick={() => handleRemove(c.userId)} aria-label={`Lepas pelatih ${coachDisplayName(c)}`}>
+                      <Trash2 className="h-4 w-4" aria-hidden />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {coaches.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Belum ada akun pelatih di akademi ini.</p>
+            ) : available.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Semua pelatih akademi sudah ditugaskan ke kelas ini.</p>
+            ) : (
+              <div className="space-y-2">
+                <Label htmlFor="class-coach-select">Tambah Pelatih</Label>
+                <div className="flex items-center gap-2">
+                  <Select value={selected} onValueChange={setSelected} disabled={submitting}>
+                    <SelectTrigger id="class-coach-select" className="flex-1"><SelectValue placeholder="Pilih pelatih" /></SelectTrigger>
+                    <SelectContent>
+                      {available.map((c) => (
+                        <SelectItem key={c.userId} value={c.userId}>{coachDisplayName(c)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button variant="outline" size="sm" className="gap-2" disabled={!selected || submitting} onClick={handleAdd}>
+                    {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <UserPlus className="h-4 w-4" aria-hidden />} Tambah Pelatih
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
