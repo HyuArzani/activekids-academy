@@ -126,12 +126,12 @@ export function PublicLandingPage({ academyId, onLoginClick, onRegisterClick, on
       <div className="min-h-screen bg-[#f7f8f3] text-[#12251c]">
         <header className="border-b border-[#12251c]/10 bg-[#fbfcf8]">
           <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-            <a href="#top" className="flex items-center gap-3" aria-label="Futsal Academy home">
+            <a href="#top" className="flex items-center gap-3" aria-label="Beranda ActiveKids Academy">
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#c6f36b] text-[#12251c]">
                 <Trophy className="h-5 w-5" aria-hidden />
               </span>
               <span>
-                <span className="block text-sm font-black uppercase tracking-[0.16em]">Futsal</span>
+                <span className="block text-sm font-black uppercase tracking-[0.16em]">ActiveKids</span>
                 <span className="block text-[10px] font-semibold uppercase tracking-[0.24em] text-[#526459]">Academy</span>
               </span>
             </a>
@@ -225,7 +225,7 @@ export function PublicLandingPage({ academyId, onLoginClick, onRegisterClick, on
 
         <footer className="border-t border-[#12251c]/10 bg-[#fbfcf8]">
           <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-6 text-xs text-[#718078] sm:flex-row sm:items-center sm:justify-between sm:px-8">
-            <p>© {new Date().getFullYear()} Futsal Academy</p>
+            <p>© {new Date().getFullYear()} ActiveKids Academy</p>
             <Button variant="ghost" size="sm" onClick={onLoginClick}>Masuk pengelola</Button>
           </div>
         </footer>

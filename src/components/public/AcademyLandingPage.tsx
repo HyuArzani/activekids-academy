@@ -74,16 +74,15 @@ export function AcademyLandingPage({
         );
         if (cancelled) return;
         if (response.status === 404) {
-          setCmsNotice("Menampilkan pratinjau. Konten akademi belum dipublikasikan.");
           return;
         }
         if (!response.ok) {
-          setCmsNotice("Konten CMS tidak dapat dimuat. Menampilkan pratinjau academy.");
+          setCmsNotice("Konten akademi tidak dapat dimuat. Menampilkan pratinjau.");
           return;
         }
         setPage((await response.json()) as PublicLandingPageData);
       } catch {
-        if (!cancelled) setCmsNotice("Tidak dapat terhubung ke CMS. Menampilkan pratinjau academy.");
+        if (!cancelled) setCmsNotice("Tidak dapat terhubung ke server. Menampilkan pratinjau.");
       }
     })();
     return () => {
@@ -132,8 +131,8 @@ export function AcademyLandingPage({
                 heroTitle
               ) : (
                 <>
-                  PLAY. LEARN.
-                  <span className="block text-[#c8e600]">GROW.</span>
+                  MAIN. BELAJAR.
+                  <span className="block text-[#c8e600]">BERKEMBANG.</span>
                 </>
               )}
             </h1>
@@ -181,7 +180,7 @@ export function AcademyLandingPage({
           </div>
         </section>
 
-        <section aria-label="Academy highlights" className="border-y border-white/10 bg-[#103a29]">
+        <section aria-label="Keunggulan akademi" className="border-y border-white/10 bg-[#103a29]">
           <div className="mx-auto grid max-w-7xl grid-cols-2 divide-x divide-white/10 px-4 py-5 sm:px-6 lg:grid-cols-4">
             {publicSiteConfig.landing.highlights.map((highlight) => {
               const Icon = highlightIcons[highlight.icon];
@@ -197,9 +196,9 @@ export function AcademyLandingPage({
 
         <section id="programs" className="scroll-mt-20 bg-[#08251a] px-5 py-16 sm:px-8 sm:py-20">
           <div className="mx-auto max-w-7xl">
-            <SectionEyebrow>Our Programs</SectionEyebrow>
+            <SectionEyebrow>Program Kami</SectionEyebrow>
             <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
-              <h2 className="text-3xl font-black italic sm:text-4xl">Choose Your Class</h2>
+              <h2 className="text-3xl font-black italic sm:text-4xl">Pilih Kelas</h2>
               <p className="max-w-md text-sm leading-6 text-[#a7b2aa]">
                 Program latihan yang disusun untuk mendukung perjalanan setiap pemain.
               </p>
@@ -224,7 +223,7 @@ export function AcademyLandingPage({
                       <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
                         <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/75">{program.ageGroup}</span>
                         <a href="#about" className="inline-flex items-center gap-1 text-xs font-bold text-[#c8e600] hover:underline">
-                          Learn More <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                          Pelajari <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                         </a>
                       </div>
                     </div>
@@ -242,12 +241,12 @@ export function AcademyLandingPage({
                 src={publicSiteConfig.landing.about.image}
                 alt={publicSiteConfig.landing.about.imageAlt}
                 className="aspect-[4/3] rounded-xl"
-                label="Foto academy bersama pelatih"
+                label="Foto akademi bersama pelatih"
               />
               <span className="absolute left-0 top-0 h-12 w-12 border-l-4 border-t-4 border-[#c8e600]" aria-hidden />
             </div>
             <div>
-              <SectionEyebrow>About Our Academy</SectionEyebrow>
+              <SectionEyebrow>Tentang Akademi Kami</SectionEyebrow>
               <h2 className="mt-4 text-3xl font-black italic leading-tight sm:text-4xl">
                 {content?.about?.title ?? publicSiteConfig.landing.about.title}
               </h2>
@@ -276,7 +275,7 @@ export function AcademyLandingPage({
 
         <section id="schedule" className="scroll-mt-20 bg-[#103a29] px-5 py-14 sm:px-8">
           <div className="mx-auto max-w-7xl">
-            <SectionEyebrow>Training Schedule</SectionEyebrow>
+            <SectionEyebrow>Jadwal Latihan</SectionEyebrow>
             <h2 className="mt-3 text-3xl font-black italic">Jadwal Latihan</h2>
             {content?.schedules?.length ? (
               <div className="mt-6 overflow-x-auto rounded-lg border border-white/15">
@@ -300,7 +299,7 @@ export function AcademyLandingPage({
                 </table>
               </div>
             ) : (
-              <p className="mt-4 text-sm text-[#a7b2aa]">Informasi jadwal latihan akan segera diperbarui.</p>
+              <p className="mt-4 text-sm text-[#a7b2aa]">Jadwal latihan akan diumumkan oleh admin.</p>
             )}
           </div>
         </section>
@@ -309,7 +308,7 @@ export function AcademyLandingPage({
           <div className="mx-auto max-w-7xl">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <SectionEyebrow>Behind The Training</SectionEyebrow>
+                <SectionEyebrow>Di Balik Latihan</SectionEyebrow>
                 <h2 className="mt-3 text-3xl font-black italic">AKSI DAN KEGIATAN LATIHAN</h2>
               </div>
               <Link href="/coaches#training" className="inline-flex items-center gap-2 text-sm font-bold text-[#c8e600] hover:underline">
@@ -334,7 +333,7 @@ export function AcademyLandingPage({
         {page?.gallery?.length ? (
           <section className="bg-[#f5f5ef] px-5 py-16 text-[#08251a] sm:px-8 sm:py-20">
             <div className="mx-auto max-w-7xl">
-              <SectionEyebrow>Academy Gallery</SectionEyebrow>
+              <SectionEyebrow>Galeri Akademi</SectionEyebrow>
               <h2 className="mt-3 text-3xl font-black italic">Galeri</h2>
               <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {page.gallery.map((item) => (
@@ -363,7 +362,7 @@ export function AcademyLandingPage({
         {content?.coaches?.length ? (
           <section className="bg-[#f5f5ef] px-5 py-16 text-[#08251a] sm:px-8">
             <div className="mx-auto max-w-7xl">
-              <SectionEyebrow>Our Coaches</SectionEyebrow>
+              <SectionEyebrow>Pelatih Kami</SectionEyebrow>
               <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h2 className="text-3xl font-black italic">Pelatih Kami</h2>
@@ -390,7 +389,7 @@ export function AcademyLandingPage({
           <section className="bg-[#f5f5ef] px-5 py-12 text-[#08251a] sm:px-8">
             <div className="mx-auto flex max-w-7xl flex-col justify-between gap-5 sm:flex-row sm:items-center">
               <div>
-                <SectionEyebrow>Visit Us</SectionEyebrow>
+                <SectionEyebrow>Kunjungi Kami</SectionEyebrow>
                 <h2 className="mt-2 text-2xl font-black italic">Lokasi Latihan</h2>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-[#526258]">{content.location.address}</p>
               </div>
@@ -420,10 +419,10 @@ export function AcademyLandingPage({
           <div className="absolute inset-0 bg-[#08251a]/80" />
           <div className="relative mx-auto flex max-w-7xl flex-col items-start justify-between gap-7 md:flex-row md:items-center">
             <div>
-              <SectionEyebrow>Join Our Academy</SectionEyebrow>
-              <h2 className="mt-3 text-3xl font-black italic sm:text-4xl">LET&apos;S GROW TOGETHER!</h2>
+              <SectionEyebrow>Gabung Akademi Kami</SectionEyebrow>
+              <h2 className="mt-3 text-3xl font-black italic sm:text-4xl">BERKEMBANG BERSAMA!</h2>
               <p className="mt-3 max-w-xl text-sm leading-6 text-white/75">
-                Bergabunglah dan mulai perjalanan futsal bersama academy kami.
+                Bergabunglah dan mulai perjalanan futsal bersama akademi kami.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">

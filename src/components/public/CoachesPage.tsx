@@ -55,8 +55,13 @@ function getCoachPlaceholder(index: number): CoachProfile {
   const profile = publicSiteConfig.coaches.profiles[
     index % publicSiteConfig.coaches.profiles.length
   ];
-  if (!profile) throw new Error("At least one coach placeholder is required.");
-  return profile;
+  return profile ?? {
+    name: "Pelatih akademi",
+    position: "Pelatih akademi",
+    biography: "Profil pelatih tersedia dari tim akademi.",
+    experience: "Pengalaman pelatih akan diperbarui.",
+    portrait: "",
+  };
 }
 
 function getVideoPlaceholder(index: number): CoachVideo {
@@ -80,16 +85,15 @@ export function CoachesPage() {
         );
         if (cancelled) return;
         if (response.status === 404) {
-          setCmsNotice("Menampilkan profil contoh. Konten akademi belum dipublikasikan.");
           return;
         }
         if (!response.ok) {
-          setCmsNotice("Konten CMS tidak dapat dimuat. Menampilkan profil contoh.");
+          setCmsNotice("Konten pelatih tidak dapat dimuat.");
           return;
         }
         setPage((await response.json()) as CoachesPageData);
       } catch {
-        if (!cancelled) setCmsNotice("Tidak dapat terhubung ke CMS. Menampilkan profil contoh.");
+        if (!cancelled) setCmsNotice("Tidak dapat terhubung ke server.");
       }
     })();
     return () => {
@@ -104,11 +108,11 @@ export function CoachesPage() {
         return {
           ...placeholder,
           name: coach.name,
-          position: coach.role ?? placeholder.position,
-          biography: coach.bio ?? placeholder.biography,
+        position: coach.role ?? "Pelatih akademi",
+        biography: coach.bio ?? "Profil pelatih tersedia dari tim akademi.",
         };
       })
-    : [...publicSiteConfig.coaches.profiles];
+    : [];
   const videos: CoachVideo[] = page?.videos.length
     ? page.videos.map((video, index) => ({
         ...getVideoPlaceholder(index),
@@ -128,10 +132,10 @@ export function CoachesPage() {
       <main>
         <section className="grid min-h-[430px] overflow-hidden bg-[#08251a] lg:grid-cols-[0.85fr_1.15fr]">
           <div className="flex flex-col justify-center px-5 py-14 sm:px-8 sm:py-20 lg:pl-[max(2rem,calc((100vw-80rem)/2))] lg:pr-10">
-            <SectionEyebrow>Meet Our Team</SectionEyebrow>
+            <SectionEyebrow>Kenali Tim Kami</SectionEyebrow>
             <h1 className="mt-5 text-5xl font-black italic leading-[0.98] tracking-tight sm:text-6xl xl:text-7xl">
-              GUIDED BY
-              <span className="block text-[#c8e600]">EXPERIENCE.</span>
+              DIDAMPINGI
+              <span className="block text-[#c8e600]">PENGALAMAN.</span>
             </h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-[#f5f5ef]/75 sm:text-lg">
               Pelatih kami mendampingi setiap pemain dengan latihan yang terarah,
@@ -161,16 +165,16 @@ export function CoachesPage() {
 
         <section id="team" className="scroll-mt-20 bg-[#f5f5ef] px-5 py-16 text-[#08251a] sm:px-8 sm:py-20">
           <div className="mx-auto max-w-7xl">
-            <SectionEyebrow>Coaching Team</SectionEyebrow>
+            <SectionEyebrow>Tim Pelatih</SectionEyebrow>
             <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h2 className="text-3xl font-black italic sm:text-4xl">Meet The Coaches</h2>
+                <h2 className="text-3xl font-black italic sm:text-4xl">Kenali Para Pelatih</h2>
                 <p className="mt-2 max-w-xl text-sm leading-6 text-[#526258]">
                   Kenali tim yang hadir untuk membimbing proses belajar dan perkembangan pemain.
                 </p>
               </div>
               <span className="text-xs font-semibold uppercase tracking-wider text-[#547b25]">
-                {coaches.length} {coaches.length === 1 ? "Coach" : "Coaches"}
+                {coaches.length} pelatih
               </span>
             </div>
             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -184,7 +188,7 @@ export function CoachesPage() {
                     label="Foto pelatih akan diperbarui"
                   />
                   <div className="p-5">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#547b25]">Coach 0{index + 1}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#547b25]">Pelatih 0{index + 1}</p>
                     <h3 className="mt-2 text-xl font-black italic">{coach.name}</h3>
                     <p className="mt-1 text-xs font-semibold text-[#547b25]">{coach.position}</p>
                     <p className="mt-4 text-sm leading-6 text-[#526258]">{coach.biography}</p>
@@ -200,9 +204,9 @@ export function CoachesPage() {
 
         <section className="bg-[#103a29] px-5 py-16 sm:px-8 sm:py-20">
           <div className="mx-auto max-w-7xl">
-            <SectionEyebrow>Our Philosophy</SectionEyebrow>
+            <SectionEyebrow>Filosofi Kami</SectionEyebrow>
             <div className="mt-3 max-w-2xl">
-              <h2 className="text-3xl font-black italic sm:text-4xl">More Than The Game</h2>
+              <h2 className="text-3xl font-black italic sm:text-4xl">Lebih dari Sekadar Permainan</h2>
               <p className="mt-3 text-sm leading-6 text-[#b8c5bb]">
                 Setiap sesi latihan adalah kesempatan untuk mengembangkan kemampuan,
                 karakter, dan kecintaan terhadap permainan.
@@ -227,8 +231,8 @@ export function CoachesPage() {
 
         <section id="training" className="scroll-mt-20 bg-[#08251a] px-5 py-16 sm:px-8 sm:py-20">
           <div className="mx-auto max-w-7xl">
-            <SectionEyebrow>On The Pitch</SectionEyebrow>
-            <h2 className="mt-3 text-3xl font-black italic sm:text-4xl">Training In Action</h2>
+            <SectionEyebrow>Di Lapangan</SectionEyebrow>
+            <h2 className="mt-3 text-3xl font-black italic sm:text-4xl">Latihan Beraksi</h2>
             <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {publicSiteConfig.coaches.trainingPhotos.map((photo) => (
                 <figure key={photo.caption} className="overflow-hidden rounded-lg border border-white/10 bg-[#103a29]">
@@ -248,8 +252,8 @@ export function CoachesPage() {
 
         <section className="bg-[#103a29] px-5 py-16 sm:px-8 sm:py-20">
           <div className="mx-auto max-w-7xl">
-            <SectionEyebrow>Watch Our Sessions</SectionEyebrow>
-            <h2 className="mt-3 text-3xl font-black italic sm:text-4xl">Training Videos</h2>
+            <SectionEyebrow>Tonton Sesi Kami</SectionEyebrow>
+            <h2 className="mt-3 text-3xl font-black italic sm:text-4xl">Video Latihan</h2>
             <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {videos.slice(0, 4).map((video) => (
                 <VideoPreview
@@ -275,10 +279,10 @@ export function CoachesPage() {
           <div className="absolute inset-0 bg-[#08251a]/85" />
           <div className="relative mx-auto flex max-w-7xl flex-col items-start justify-between gap-7 md:flex-row md:items-center">
             <div>
-              <SectionEyebrow>Start Your Journey</SectionEyebrow>
-              <h2 className="mt-3 text-3xl font-black italic sm:text-4xl">READY TO GROW?</h2>
+              <SectionEyebrow>Mulai Perjalananmu</SectionEyebrow>
+              <h2 className="mt-3 text-3xl font-black italic sm:text-4xl">SIAP BERKEMBANG?</h2>
               <p className="mt-3 max-w-xl text-sm leading-6 text-white/75">
-                Mulai perjalanan futsal dan berkembang bersama tim academy kami.
+                Mulai perjalanan futsal dan berkembang bersama tim akademi kami.
               </p>
             </div>
             <Link href="/domain?view=register">

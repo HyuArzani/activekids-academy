@@ -14,22 +14,22 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Futsal Academy Management System",
+  title: "ActiveKids Academy",
   description: "Sistem manajemen akademi futsal — pendaftaran siswa, kehadiran, pembayaran, dan jadwal latihan.",
   keywords: ["futsal", "academy", "management", "Next.js", "TypeScript", "PostgreSQL", "PgLite"],
-  authors: [{ name: "Futsal Academy" }],
+  authors: [{ name: "ActiveKids Academy" }],
   icons: {
     icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
   },
   openGraph: {
-    title: "Futsal Academy Management System",
+    title: "ActiveKids Academy",
     description: "Sistem manajemen akademi futsal",
-    siteName: "Futsal Academy",
+    siteName: "ActiveKids Academy",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Futsal Academy Management System",
+    title: "ActiveKids Academy",
     description: "Sistem manajemen akademi futsal",
   },
 };

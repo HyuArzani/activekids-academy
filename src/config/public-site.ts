@@ -1,13 +1,12 @@
-const unsplash = (photoId: string, width = 1400) =>
-  `https://images.unsplash.com/${photoId}?auto=format&fit=crop&w=${width}&q=85`;
+const unsplash = (_photoId: string, _width = 1400) => "";
 
 export const publicSiteConfig = {
-  academyName: "Futsal Academy",
+  academyName: "ActiveKids Academy",
   logo: {
-    text: "FUTSAL",
+    text: "ACTIVEKIDS",
     subtext: "ACADEMY",
     image: "",
-    imageAlt: "Futsal Academy",
+    imageAlt: "ActiveKids Academy",
   },
   contact: {
     email: "",
@@ -41,7 +40,7 @@ export const publicSiteConfig = {
         name: "SEMANGAT",
         description:
           "Program pembinaan untuk membangun dasar kemampuan futsal, kepercayaan diri, dan semangat belajar.",
-        ageGroup: "Informasi kelompok usia menyusul",
+        ageGroup: "Kelompok usia dasar",
         image: unsplash("photo-1517466787929-bc90951d0974", 900),
         imageAlt: "Latihan dasar futsal bersama tim",
       },
@@ -49,7 +48,7 @@ export const publicSiteConfig = {
         name: "MEMBARA",
         description:
           "Program pengembangan kemampuan teknik, permainan, kerja sama, dan pemahaman permainan.",
-        ageGroup: "Informasi kelompok usia menyusul",
+        ageGroup: "Kelompok usia berkembang",
         image: unsplash("photo-1508098682722-e99c43a406b2", 900),
         imageAlt: "Pemain futsal berlatih teknik bersama",
       },
@@ -57,7 +56,7 @@ export const publicSiteConfig = {
         name: "ADVANCE",
         description:
           "Program pengembangan lanjutan untuk meningkatkan kualitas teknik, taktik, dan kesiapan bertanding.",
-        ageGroup: "Informasi kelompok usia menyusul",
+        ageGroup: "Kelompok usia lanjutan",
         image: unsplash("photo-1574629810360-7efbbe195018", 900),
         imageAlt: "Lapangan olahraga untuk latihan lanjutan",
       },
@@ -65,7 +64,7 @@ export const publicSiteConfig = {
     about: {
       image: unsplash("photo-1526232761682-d26e03ac148e"),
       imageAlt: "Pelatih mendampingi pemain muda saat latihan",
-      title: "BUILDING BETTER PLAYERS, TOGETHER",
+      title: "MEMBANGUN PEMAIN LEBIH BAIK, BERSAMA",
       description:
         "Kami menghadirkan pengalaman belajar futsal yang terarah dan menyenangkan. Dengan pendampingan yang positif, setiap anak mendapat ruang untuk mencoba, bertumbuh, dan menemukan potensinya.",
       mission:
@@ -103,54 +102,29 @@ export const publicSiteConfig = {
   coaches: {
     heroImage: unsplash("photo-1526232761682-d26e03ac148e"),
     heroImageAlt: "Pelatih mendampingi pemain muda saat latihan futsal",
-    profiles: [
-      {
-        name: "Coach 01",
-        position: "Posisi pelatih akan diperbarui",
-        biography:
-          "Profil pelatih akan diperbarui setelah informasi dan foto resmi tersedia.",
-        experience: "Informasi pengalaman segera hadir",
-        portrait: unsplash("photo-1500648767791-00dcc994a43e", 700),
-      },
-      {
-        name: "Coach 02",
-        position: "Posisi pelatih akan diperbarui",
-        biography:
-          "Profil pelatih akan diperbarui setelah informasi dan foto resmi tersedia.",
-        experience: "Informasi pengalaman segera hadir",
-        portrait: unsplash("photo-1506794778202-cad84cf45f1d", 700),
-      },
-      {
-        name: "Coach 03",
-        position: "Posisi pelatih akan diperbarui",
-        biography:
-          "Profil pelatih akan diperbarui setelah informasi dan foto resmi tersedia.",
-        experience: "Informasi pengalaman segera hadir",
-        portrait: unsplash("photo-1507003211169-0a1dd7228f2d", 700),
-      },
-    ],
+    profiles: [],
     philosophy: [
       {
         icon: "activity",
-        title: "Learn Through Practice",
+        title: "Belajar Lewat Latihan",
         description:
           "Kemampuan tumbuh dari latihan yang konsisten, menyenangkan, dan sesuai tahap perkembangan.",
       },
       {
         icon: "shield",
-        title: "Discipline and Respect",
+        title: "Disiplin dan Hormat",
         description:
           "Membangun kebiasaan disiplin, saling menghargai, dan bertanggung jawab.",
       },
       {
         icon: "users",
-        title: "Teamwork and Sportsmanship",
+        title: "Kerja Sama dan Sportivitas",
         description:
           "Belajar bekerja sama, mendukung teman, dan bermain dengan sikap sportif.",
       },
       {
         icon: "sparkles",
-        title: "Confidence and Development",
+        title: "Percaya Diri dan Perkembangan",
         description:
           "Memberi setiap pemain ruang untuk mencoba, percaya diri, dan berkembang.",
       },
@@ -179,19 +153,19 @@ export const publicSiteConfig = {
     ],
     trainingVideos: [
       {
-        title: "Training Session 01",
+        title: "Sesi Latihan 01",
         description: "Cuplikan sesi latihan akademi.",
         videoId: "",
         thumbnail: unsplash("photo-1574629810360-7efbbe195018", 900),
       },
       {
-        title: "Technical Training",
+        title: "Latihan Teknik",
         description: "Latihan teknik dan penguasaan bola.",
         videoId: "",
         thumbnail: unsplash("photo-1517466787929-bc90951d0974", 900),
       },
       {
-        title: "Team Practice",
+        title: "Latihan Bersama",
         description: "Membangun komunikasi dan kerja sama tim.",
         videoId: "",
         thumbnail: unsplash("photo-1521412644187-c49fa049e84d", 900),

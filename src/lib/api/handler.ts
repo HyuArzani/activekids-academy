@@ -69,17 +69,16 @@ export async function handleApiRequest(
   handler: (principal: Principal) => Promise<NextResponse>,
 ): Promise<NextResponse> {
   try {
-    // F9 fix: validate academyId is present before proceeding.
+    const db = getDb();
+    const extracted = await extractPrincipal(request, db);
+    const principal = requirePrincipal(extracted?.principal ?? null);
+
     if (!opts.academyId || opts.academyId.trim() === "") {
       return NextResponse.json(
         { error: { code: "VALIDATION_FAILED", message: "academyId query parameter is required" } },
         { status: 422 },
       );
     }
-
-    const db = getDb();
-    const extracted = await extractPrincipal(request, db);
-    const principal = requirePrincipal(extracted?.principal ?? null);
 
     // Forced password change gate (unless explicitly bypassed).
     if (!opts.allowMustChangePassword) {

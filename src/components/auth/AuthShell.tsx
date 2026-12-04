@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
 import { StudentListNoAccess } from "@/components/students/StudentList";
 import { ParentPortal } from "@/components/parent/ParentPortal";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -150,6 +149,14 @@ export function AuthShell({
       }
       if (data.principal) {
         setPrincipal(data.principal);
+        const selectedMembership =
+          data.principal.memberships.find((membership) => membership.role === mode) ??
+          data.principal.memberships.find((membership) => membership.role === "admin") ??
+          data.principal.memberships.find((membership) => membership.role === "parent") ??
+          data.principal.memberships.find((membership) => membership.role === "coach");
+        if (selectedMembership) {
+          setSelectedAcademyId(selectedMembership.academyId);
+        }
         setView(data.principal.mustChangePassword ? "changePassword" : "loggedIn");
         setLoginForm({ email: "", password: "" });
         setLoginState({ loading: false, error: null, success: "Berhasil masuk" });
@@ -223,6 +230,14 @@ export function AuthShell({
       }
       if (data.principal) {
         setPrincipal(data.principal);
+        const selectedMembership =
+          data.principal.memberships.find((membership) => membership.role === mode) ??
+          data.principal.memberships.find((membership) => membership.role === "admin") ??
+          data.principal.memberships.find((membership) => membership.role === "parent") ??
+          data.principal.memberships.find((membership) => membership.role === "coach");
+        if (selectedMembership) {
+          setSelectedAcademyId(selectedMembership.academyId);
+        }
         setView("loggedIn");
         setPwForm({ currentPassword: "", newPassword: "" });
         setPwState({ loading: false, error: null, success: "Kata sandi diubah" });
@@ -253,7 +268,7 @@ export function AuthShell({
             </div>
             <div>
               <h1 className="text-xl font-semibold leading-tight sm:text-2xl">
-                Futsal Academy Management System
+                ActiveKids Academy
               </h1>
               <p className="text-sm text-muted-foreground">
                 {mode === "admin" ? "Dasbor Admin" : mode === "parent" ? "Portal Wali" : mode === "coach" ? "Portal Pelatih" : "Akun Akademi"}
@@ -275,7 +290,7 @@ export function AuthShell({
         {view === "registerForm" && mode === "public" && (
           <PublicRegistrationForm
             academyId={publicAcademyId}
-            academyName="Futsal Academy"
+            academyName="ActiveKids Academy"
             onBack={() => setView("landing")}
           />
         )}
@@ -437,7 +452,7 @@ export function AuthShell({
 
       {!isAuthenticatedDashboard && <footer className="border-t bg-card mt-auto">
         <div className="mx-auto max-w-5xl px-4 py-4 text-xs text-muted-foreground sm:px-6">
-          Futsal Academy Management System · Argon2id + opaque session tokens + CSRF + DB-backed rate limiting
+          ActiveKids Academy
         </div>
       </footer>}
     </div>

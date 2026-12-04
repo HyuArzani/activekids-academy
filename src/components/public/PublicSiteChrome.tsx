@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/button";
 import { publicSiteConfig } from "@/config/public-site";
 
 const navigation = [
-  { label: "Home", href: "/domain#top", id: "home" },
-  { label: "Programs", href: "/domain#programs", id: "programs" },
-  { label: "Schedule", href: "/domain#schedule", id: "schedule" },
-  { label: "About", href: "/domain#about", id: "about" },
-  { label: "Coaches", href: "/coaches", id: "coaches" },
-  { label: "Contact", href: "/domain#contact", id: "contact" },
+  { label: "Beranda", href: "/#top", id: "home" },
+  { label: "Program", href: "/#programs", id: "programs" },
+  { label: "Jadwal", href: "/#schedule", id: "schedule" },
+  { label: "Tentang", href: "/#about", id: "about" },
+  { label: "Pelatih", href: "/coaches", id: "coaches" },
+  { label: "Kontak", href: "/#contact", id: "contact" },
 ];
 
 export function PublicNavbar({
@@ -27,7 +27,7 @@ export function PublicNavbar({
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#08251a] text-white">
       <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link href="/domain#top" className="flex shrink-0 items-center gap-2.5" aria-label="Futsal Academy home">
+        <Link href="/#top" className="flex shrink-0 items-center gap-2.5" aria-label="Beranda ActiveKids Academy">
           {publicSiteConfig.logo.image ? (
             <PhotoPlaceholder
               src={publicSiteConfig.logo.image}
@@ -47,7 +47,7 @@ export function PublicNavbar({
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-5 lg:flex" aria-label="Main navigation">
+        <nav className="hidden items-center gap-5 lg:flex" aria-label="Navigasi utama">
           {navigation.map((item) => {
             const active = item.id === activePage || (activePage === "coaches" && item.id === "coaches");
             return (
@@ -66,22 +66,22 @@ export function PublicNavbar({
         <div className="hidden items-center gap-2 sm:flex">
           {onLoginClick ? (
             <Button variant="ghost" size="sm" onClick={onLoginClick} className="text-white hover:bg-white/10 hover:text-white">
-              Login
+              Masuk
             </Button>
           ) : (
             <Link href="/admin" className="rounded-md px-3 py-2 text-sm text-white/85 transition-colors hover:bg-white/10 hover:text-white">
-              Login
+              Masuk
             </Link>
           )}
           <Link href="/domain?view=register" className="rounded-md bg-[#c8e600] px-4 py-2 text-sm font-bold text-[#08251a] transition-colors hover:bg-[#d9f528]">
-            Register
+            Daftar
           </Link>
         </div>
 
         <button
           type="button"
           className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/20 text-white sm:hidden"
-          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-label={menuOpen ?           "Tutup menu navigasi" : "Buka menu navigasi"}
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((open) => !open)}
         >
@@ -109,15 +109,15 @@ export function PublicNavbar({
             <div className="mt-2 flex gap-2 border-t border-white/10 pt-3">
               {onLoginClick ? (
                 <Button variant="outline" onClick={() => { setMenuOpen(false); onLoginClick(); }} className="border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white">
-                  Login
+                  Masuk
                 </Button>
               ) : (
                 <Link href="/admin" onClick={() => setMenuOpen(false)} className="rounded-md border border-white/25 px-4 py-2 text-sm text-white">
-                  Login
+                  Masuk
                 </Link>
               )}
               <Link href="/domain?view=register" onClick={() => setMenuOpen(false)} className="rounded-md bg-[#c8e600] px-4 py-2 text-sm font-bold text-[#08251a]">
-                Register
+                Daftar
               </Link>
             </div>
           </div>
@@ -135,12 +135,12 @@ export function PublicFooter({
   contact?: { email?: string; phone?: string; whatsapp?: string };
 }) {
   const footerLinks = [
-    { label: "Home", href: "/domain#top" },
-    { label: "Programs", href: "/domain#programs" },
-    { label: "Schedule", href: "/domain#schedule" },
-    { label: "About", href: "/domain#about" },
-    { label: "Coaches", href: "/coaches" },
-    { label: "Contact", href: "/domain#contact" },
+    { label: "Beranda", href: "/#top" },
+    { label: "Program", href: "/#programs" },
+    { label: "Jadwal", href: "/#schedule" },
+    { label: "Tentang", href: "/#about" },
+    { label: "Pelatih", href: "/coaches" },
+    { label: "Kontak", href: "/#contact" },
   ];
 
   return (
@@ -172,8 +172,8 @@ export function PublicFooter({
         </div>
 
         <div>
-          <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-[#c8e600]">Explore</h2>
-          <nav className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2" aria-label="Footer navigation">
+          <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-[#c8e600]">Jelajahi</h2>
+          <nav className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2" aria-label="Navigasi footer">
             {footerLinks.map((item) => (
               <Link key={item.label} href={item.href} className="text-sm text-white/70 transition-colors hover:text-white">
                 {item.label}
@@ -183,7 +183,7 @@ export function PublicFooter({
         </div>
 
         <div>
-          <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-[#c8e600]">Contact</h2>
+          <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-[#c8e600]">Kontak</h2>
           <div className="mt-3 space-y-2 text-sm text-white/70">
             {contact.phone && <a className="block hover:text-white" href={`tel:${contact.phone}`}>{contact.phone}</a>}
             {contact.email && <a className="block hover:text-white" href={`mailto:${contact.email}`}>{contact.email}</a>}
@@ -198,7 +198,7 @@ export function PublicFooter({
               </a>
             )}
             {!contact.phone && !contact.email && !contact.whatsapp && (
-              <p>Informasi kontak academy akan segera diperbarui.</p>
+              <p>Informasi kontak akan segera diperbarui.</p>
             )}
           </div>
           <div className="mt-4 flex gap-4 text-xs">
@@ -214,7 +214,7 @@ export function PublicFooter({
       </div>
       <div className="border-t border-white/10">
         <p className="mx-auto max-w-7xl px-5 py-4 text-xs text-white/50 sm:px-8">
-          © {new Date().getFullYear()} {academyName}. All rights reserved.
+          © {new Date().getFullYear()} {academyName}. Hak cipta dilindungi.
         </p>
       </div>
     </footer>
@@ -251,7 +251,7 @@ export function PhotoPlaceholder({
 
   return (
     <div className={`${position} overflow-hidden bg-[#183d2d] ${className}`}>
-      {!failed ? (
+      {!failed && src ? (
         <img
           src={src}
           alt={alt}
@@ -305,7 +305,7 @@ export function VideoPreview({
         type="button"
         onClick={() => { if (videoId) setPlaying(true); }}
         disabled={!videoId}
-        aria-label={videoId ? `Play ${title}` : `${title}; video coming soon`}
+        aria-label={videoId ? `Putar ${title}` : `${title}; video belum tersedia`}
         className={`group relative block aspect-video w-full text-left ${videoId ? "cursor-pointer" : "cursor-default"}`}
       >
         <PhotoPlaceholder src={thumbnail} alt="" className="h-full w-full" label="Video latihan segera hadir" />
@@ -313,7 +313,7 @@ export function VideoPreview({
         <span className="absolute left-1/2 top-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/70 bg-[#08251a]/70 text-white transition-colors group-hover:bg-[#c8e600] group-hover:text-[#08251a]">
           <span className="ml-1 border-y-[7px] border-y-transparent border-l-[11px] border-l-current" aria-hidden />
         </span>
-        {!videoId && <span className="absolute bottom-3 right-3 rounded bg-[#08251a]/80 px-2 py-1 text-[10px] font-semibold text-white/85">VIDEO SEGERA HADIR</span>}
+        {!videoId && <span className="absolute bottom-3 right-3 rounded bg-[#08251a]/80 px-2 py-1 text-[10px] font-semibold text-white/85">Video tersedia</span>}
       </button>
       <div className="px-4 py-3">
         <h3 className="font-bold text-white">{title}</h3>
