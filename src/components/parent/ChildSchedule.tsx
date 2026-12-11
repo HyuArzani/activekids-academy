@@ -7,8 +7,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useContextFetch } from "@/lib/parent-ui/useContextFetch";
 import { FetchStateView } from "./FetchStateView";
-import { formatDateTime, isPastSession, moveTypeLabel } from "@/lib/parent-ui/format";
+import { attendanceLabel, formatDateTime, isPastSession, moveTypeLabel } from "@/lib/parent-ui/format";
 import type { FetchState } from "@/lib/parent-ui/useContextFetch";
+import {
+  canSkip as canSkipRow,
+  canSkipOrMove,
+  canMakeup as canMakeupRow,
+  noActionReason as noActionReasonFor,
+  skipUnavailableReason as skipUnavailableReasonFor,
+} from "@/lib/parent-ui/schedule-actions";
 import { SkipActionDialog } from "./SkipActionDialog";
 import { MoveActionDialog } from "./MoveActionDialog";
 import { MakeupActionDialog } from "./MakeupActionDialog";
@@ -27,6 +34,7 @@ interface ScheduleEntry {
   originalOccurrenceDate: string | null;
   originalStartAt: string | null;
   wasMoved: boolean;
+  skipAvailable: boolean;
 }
 
 interface ScheduleResponse { schedule: ScheduleEntry[] }
@@ -76,19 +84,14 @@ export function ChildSchedule({
               const past = isPastSession(entry.startAt);
               const mt = moveTypeLabel(entry.moveType);
               const origDt = entry.originalOccurrenceDate ? formatDateTime(entry.originalStartAt) : null;
-              // Skip/Move eligibility: active status, has a current assignment, future session.
-              // Based on authoritative fields from the API (status, occurrenceId, startAt).
-              const canSkip =
-                entry.status === "active" &&
-                entry.occurrenceId !== null &&
-                !past;
-              // Makeup eligibility: entitlement is skipped or awaiting makeup
-              // (per the actual backend contract — assignMakeupCore accepts
-              // status IN ('skipped', 'awaiting_makeup')). A dedicated predicate;
-              // NOT the same as canSkip or canMove.
-              const canMakeup =
-                entry.status === "skipped" ||
-                entry.status === "awaiting_makeup";
+              // Skip/move and makeup eligibility, and the reason when neither
+              // applies. Rules: src/lib/parent-ui/schedule-actions.ts.
+              const row = { status: entry.status, occurrenceId: entry.occurrenceId, past, skipAvailable: entry.skipAvailable };
+              const canMove = canSkipOrMove(row);
+              const canSkip = canSkipRow(row);
+              const skipUnavailableReason = skipUnavailableReasonFor(row);
+              const canMakeup = canMakeupRow(row);
+              const noActionReason = noActionReasonFor(row);
               return (
                 <div
                   key={entry.entitlementId}
@@ -113,28 +116,36 @@ export function ChildSchedule({
                   )}
                   {entry.attendanceStatus && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Kehadiran: {entry.attendanceStatus}
+                      Kehadiran: {attendanceLabel(entry.attendanceStatus).label}
                     </p>
                   )}
+                  {noActionReason && (
+                    <p className="mt-2 text-xs text-muted-foreground">{noActionReason}</p>
+                  )}
                   {/* Move + Skip actions — only for eligible future active entitlements */}
-                  {canSkip && (
+                  {skipUnavailableReason && (
+                    <p className="mt-2 text-xs text-muted-foreground">{skipUnavailableReason}</p>
+                  )}
+                  {canMove && (
                     <div className="mt-2 flex justify-end gap-2">
                       <Button
                         variant="outline"
                         size="sm"
-                        className="gap-2"
+                        className="h-11 gap-2"
                         onClick={() => { setMoveTarget(entry); setMoveNonce((n) => n + 1); }}
                       >
                         <Move className="h-4 w-4" aria-hidden /> Pindahkan
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="gap-2"
-                        onClick={() => { setSkipTarget(entry); setSkipNonce((n) => n + 1); }}
-                      >
-                        <SkipForward className="h-4 w-4" aria-hidden /> Lewati
-                      </Button>
+                      {canSkip && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-11 gap-2"
+                          onClick={() => { setSkipTarget(entry); setSkipNonce((n) => n + 1); }}
+                        >
+                          <SkipForward className="h-4 w-4" aria-hidden /> Lewati
+                        </Button>
+                      )}
                     </div>
                   )}
                   {/* Makeup action — only for skipped/awaiting-makeup entitlements.
@@ -145,7 +156,7 @@ export function ChildSchedule({
                       <Button
                         variant="outline"
                         size="sm"
-                        className="gap-2"
+                        className="h-11 gap-2"
                         onClick={() => { setMakeupTarget(entry); setMakeupNonce((n) => n + 1); }}
                       >
                         <CalendarPlus className="h-4 w-4" aria-hidden /> Jadwalkan Makeup
@@ -156,7 +167,7 @@ export function ChildSchedule({
               );
             })}
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">Menampilkan 30 sesi terbaru.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Menampilkan hingga 100 sesi terbaru, ditambah sesi yang menunggu makeup.</p>
         </FetchStateView>
       </CardContent>
 

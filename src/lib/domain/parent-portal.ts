@@ -25,7 +25,6 @@ import { Err } from "@/lib/errors";
 import type { Principal } from "@/lib/auth/principal";
 import {
   requireAcademyContext,
-  loadEntitlementInAcademy,
   loadStudentPackageInAcademy,
 } from "./helpers";
 
@@ -140,22 +139,29 @@ export async function getParentDashboardSummary(
   const childIds = children.map((c) => c.studentId);
   const childNames = new Map(children.map((c) => [c.studentId, c.fullName]));
 
-  // 2. Upcoming sessions (next 10 across all children).
+  // 2. Upcoming sessions (next 10 per child-and-session). Several entitlements
+  // of one child can sit on the same occurrence; the DISTINCT in the CTE keeps
+  // one row per (child, occurrence) so the limit counts sessions, not seats.
   const upcomingResult = await db.query<{
     student_id: string; occurrence_date: string; start_at: string; class_name: string;
   }>(
-    `SELECT sp.student_id, to_char(tocc.occurrence_date, 'YYYY-MM-DD') AS occurrence_date,
-            to_char(tocc.start_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS start_at,
+    `WITH upcoming AS (
+       SELECT DISTINCT sp.student_id, e.assigned_occurrence_id AS occurrence_id
+         FROM session_entitlements e
+         JOIN student_packages sp ON sp.id = e.student_package_id
+         JOIN training_occurrences tocc ON tocc.id = e.assigned_occurrence_id
+        WHERE sp.student_id = ANY($1::uuid[])
+          AND e.status = 'active'
+          AND tocc.occurrence_date >= CURRENT_DATE
+          AND tocc.status = 'planned'
+     )
+     SELECT u.student_id, to_char(tocc.occurrence_date, 'YYYY-MM-DD') AS occurrence_date,
+            to_char(tocc.start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS start_at,
             c.name AS class_name
-       FROM session_entitlements e
-       JOIN student_packages sp ON sp.id = e.student_package_id
-       JOIN training_occurrences tocc ON tocc.id = e.assigned_occurrence_id
+       FROM upcoming u
+       JOIN training_occurrences tocc ON tocc.id = u.occurrence_id
        JOIN classes c ON c.id = tocc.class_id
-      WHERE sp.student_id = ANY($1::uuid[])
-        AND e.status = 'active'
-        AND tocc.occurrence_date >= CURRENT_DATE
-        AND tocc.status = 'planned'
-      ORDER BY tocc.occurrence_date, tocc.start_at
+      ORDER BY tocc.occurrence_date, tocc.start_at, u.student_id
       LIMIT 10;`,
     [childIds],
   );
@@ -272,7 +278,8 @@ export async function getParentChildren(
       WHERE gsl.guardian_user_id = $1
         AND s.academy_id = $2
         AND s.archived_at IS NULL
-      ORDER BY s.id, se.effective_from DESC;`,
+      ORDER BY s.id, se.effective_from DESC
+      LIMIT 100;`,
     [principal.userId, academyId],
   );
   return result.rows as ParentChildSummary[];
@@ -298,6 +305,8 @@ export interface ChildScheduleEntry {
   originalStartAt: string | null;
   /** True when the current assignment differs from the original. */
   wasMoved: boolean;
+  /** Always true: skips are not limited (owner decision D-06). Kept so the client contract does not change. */
+  skipAvailable: boolean;
 }
 
 /**
@@ -348,43 +357,53 @@ function deriveMoveType(
   return "original";
 }
 
-export async function getChildSchedule(
-  principal: Principal,
-  academyId: string,
-  studentId: string,
-  db: DbClient = getDb(),
-): Promise<ChildScheduleEntry[]> {
-  requireAcademyContext(principal, academyId);
-  await verifyGuardianAccess(db, principal, academyId, studentId);
+/** Schedule rows that need the makeup button. Always returned, never cut by the limit. */
+const SCHEDULE_ACTION_FILTER = `e.status IN ('skipped', 'awaiting_makeup')`;
+/** All other rows (active, moved, and so on). Limited to SCHEDULE_DATED_ROW_LIMIT. */
+const SCHEDULE_OTHER_FILTER = `e.status NOT IN ('skipped', 'awaiting_makeup')`;
+export const SCHEDULE_DATED_ROW_LIMIT = 100;
 
-  // Return entitlements with their assigned AND original occurrences, plus
-  // the latest event type (for moveType derivation). Bounded to 30.
-  // The LEFT JOIN LATERAL fetches the latest event per entitlement efficiently
-  // via the entitlement_events_entitlement_idx (entitlement_id, occurred_at) index.
-  const result = await db.query<{
-    entitlementId: string;
-    sequence: number;
-    status: string;
-    occurrenceId: string | null;
-    occurrenceDate: string | null;
-    startAt: string | null;
-    className: string | null;
-    attendanceStatus: string | null;
-    originalOccurrenceId: string | null;
-    originalOccurrenceDate: string | null;
-    originalStartAt: string | null;
-    lastEventType: string | null;
-  }>(
+interface ScheduleDbRow {
+  entitlementId: string;
+  sequence: number;
+  status: string;
+  occurrenceId: string | null;
+  occurrenceDate: string | null;
+  startAt: string | null;
+  className: string | null;
+  attendanceStatus: string | null;
+  originalOccurrenceId: string | null;
+  originalOccurrenceDate: string | null;
+  originalStartAt: string | null;
+  lastEventType: string | null;
+  skipAvailable: boolean;
+}
+
+/**
+ * Entitlements of one child matching `filter`, newest dated session first,
+ * rows without a session last. `limit` null means no limit.
+ * The LEFT JOIN LATERAL fetches the latest event per entitlement via the
+ * entitlement_events_entitlement_idx (entitlement_id, occurred_at) index.
+ */
+async function queryScheduleRows(
+  db: DbClient,
+  studentId: string,
+  filter: string,
+  limit: number | null,
+): Promise<ScheduleDbRow[]> {
+  const params: unknown[] = limit === null ? [studentId] : [studentId, limit];
+  const result = await db.query<ScheduleDbRow>(
     `SELECT e.id AS "entitlementId", e.sequence, e.status,
             tocc.id AS "occurrenceId",
             to_char(tocc.occurrence_date, 'YYYY-MM-DD') AS "occurrenceDate",
-            to_char(tocc.start_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "startAt",
+            to_char(tocc.start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "startAt",
             c.name AS "className",
             ar.status AS "attendanceStatus",
             e.original_occurrence_id AS "originalOccurrenceId",
             to_char(orig_occ.occurrence_date, 'YYYY-MM-DD') AS "originalOccurrenceDate",
-            to_char(orig_occ.start_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "originalStartAt",
-            latest.event_type AS "lastEventType"
+            to_char(orig_occ.start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "originalStartAt",
+            latest.event_type AS "lastEventType",
+            TRUE AS "skipAvailable"
        FROM session_entitlements e
        JOIN student_packages sp ON sp.id = e.student_package_id
        LEFT JOIN training_occurrences tocc ON tocc.id = e.assigned_occurrence_id
@@ -397,12 +416,29 @@ export async function getChildSchedule(
           ORDER BY ee.occurred_at DESC, ee.id DESC
           LIMIT 1
        ) latest ON true
-      WHERE sp.student_id = $1
+      WHERE sp.student_id = $1 AND ${filter}
       ORDER BY tocc.occurrence_date DESC NULLS LAST, e.sequence
-      LIMIT 30;`,
-    [studentId],
+      ${limit === null ? "" : "LIMIT $2"};`,
+    params,
   );
-  return (result.rows as (typeof result.rows)[number][]).map((r) => {
+  return result.rows as ScheduleDbRow[];
+}
+
+export async function getChildSchedule(
+  principal: Principal,
+  academyId: string,
+  studentId: string,
+  db: DbClient = getDb(),
+): Promise<ChildScheduleEntry[]> {
+  requireAcademyContext(principal, academyId);
+  await verifyGuardianAccess(db, principal, academyId, studentId);
+
+  // Rows that need action come first and are never cut. Other rows keep the
+  // dated order and are limited to SCHEDULE_DATED_ROW_LIMIT.
+  const actionRows = await queryScheduleRows(db, studentId, SCHEDULE_ACTION_FILTER, null);
+  const datedRows = await queryScheduleRows(db, studentId, SCHEDULE_OTHER_FILTER, SCHEDULE_DATED_ROW_LIMIT);
+
+  return [...actionRows, ...datedRows].map((r) => {
     const wasMoved =
       r.originalOccurrenceId !== null &&
       r.occurrenceId !== null &&
@@ -422,8 +458,38 @@ export async function getChildSchedule(
       originalOccurrenceDate: r.originalOccurrenceDate,
       originalStartAt: r.originalStartAt,
       wasMoved,
+      skipAvailable: r.skipAvailable === true,
     } satisfies ChildScheduleEntry;
   });
+}
+
+/** The same 404 body for an unknown entitlement and one that belongs to another student. */
+export const ENTITLEMENT_NOT_FOUND_TEXT = "Entitlement not found.";
+
+/**
+ * Return the package id of an entitlement, only if it belongs to `studentId`
+ * in this academy. Unknown and another family's entitlement both throw the
+ * same NOT_FOUND (PAR-QA-12). Parent path only; the shared loader keeps its
+ * own messages for admin callers.
+ */
+async function loadEntitlementPackageForStudent(
+  db: DbClient | TxClient,
+  entitlementId: string,
+  academyId: string,
+  studentId: string,
+): Promise<string> {
+  const result = await db.query<{ student_package_id: string }>(
+    `SELECT e.student_package_id
+       FROM session_entitlements e
+       JOIN student_packages sp ON sp.id = e.student_package_id
+       JOIN students s ON s.id = sp.student_id
+      WHERE e.id = $1 AND s.academy_id = $2 AND sp.student_id = $3
+      LIMIT 1;`,
+    [entitlementId, academyId, studentId],
+  );
+  const row = result.rows[0];
+  if (!row) throw Err.notFound(ENTITLEMENT_NOT_FOUND_TEXT);
+  return row.student_package_id;
 }
 
 // === Eligible occurrences for move/makeup (Stage 10 Phase 1) ==============
@@ -461,14 +527,10 @@ export async function getEligibleOccurrences(
   requireAcademyContext(principal, academyId);
   await verifyGuardianAccess(db, principal, academyId, studentId);
 
-  // Load the entitlement (academy-scoped via package → student → academy).
-  const entitlement = await loadEntitlementInAcademy(db, entitlementId, academyId);
-
-  // Verify the entitlement belongs to the URL's student.
-  const pkg = await loadStudentPackageInAcademy(db, entitlement.student_package_id, academyId);
-  if (pkg.student_id !== studentId) {
-    throw Err.notFound("Entitlement not found for this student.");
-  }
+  // The entitlement must belong to the URL's student. An unknown entitlement
+  // and another family's entitlement get the same 404 body.
+  const packageId = await loadEntitlementPackageForStudent(db, entitlementId, academyId, studentId);
+  const pkg = await loadStudentPackageInAcademy(db, packageId, academyId);
 
   // Query eligible occurrences: same class, planned, future, active version.
   // Does NOT filter by capacity here — the mutation revalidates. But we
@@ -484,8 +546,8 @@ export async function getEligibleOccurrences(
   }>(
     `SELECT tocc.id,
             to_char(tocc.occurrence_date, 'YYYY-MM-DD') AS "occurrenceDate",
-            to_char(tocc.start_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "startAt",
-            to_char(tocc.end_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "endAt",
+            to_char(tocc.start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "startAt",
+            to_char(tocc.end_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "endAt",
             c.name AS "className",
             tocc.capacity,
             (SELECT COUNT(*)::int FROM session_entitlements se
@@ -548,11 +610,12 @@ export async function getChildPackages(
   }>(
     `SELECT sp.id AS package_id, pp.name AS package_name, pp.session_count,
             sp.status AS package_status,
-            to_char(sp.purchased_at, 'YYYY-MM-DD') AS purchased_at
+            to_char(sp.purchased_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS purchased_at
        FROM student_packages sp
        JOIN package_plans pp ON pp.id = sp.package_plan_id
       WHERE sp.student_id = $1
-      ORDER BY sp.purchased_at DESC;`,
+      ORDER BY sp.purchased_at DESC
+      LIMIT 100;`,
     [studentId],
   );
   const packages = pkgResult.rows as {
@@ -623,7 +686,7 @@ export async function getChildAttendance(
   const result = await db.query<ChildAttendanceEntry>(
     `SELECT ar.id,
             to_char(tocc.occurrence_date, 'YYYY-MM-DD') AS "occurrenceDate",
-            to_char(tocc.start_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "startAt",
+            to_char(tocc.start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "startAt",
             c.name AS "className",
             ar.status, ar.notes
        FROM attendance_records ar
@@ -663,12 +726,13 @@ export async function getChildReports(
             to_char(sem.start_date, 'YYYY-MM-DD') AS "semesterStartDate",
             to_char(sem.end_date, 'YYYY-MM-DD') AS "semesterEndDate",
             sr.body,
-            to_char(sr.published_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "publishedAt"
+            to_char(sr.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "publishedAt"
        FROM student_reports sr
        JOIN semesters sem ON sem.id = sr.semester_id
       WHERE sr.student_id = $1
         AND sr.published_at IS NOT NULL
-      ORDER BY sem.start_date DESC;`,
+      ORDER BY sem.start_date DESC
+      LIMIT 100;`,
     [studentId],
   );
   return result.rows as ChildReportEntry[];

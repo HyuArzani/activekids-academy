@@ -147,7 +147,7 @@ test("AuthShell: login form uses Indonesian", () => {
   const src = readSource("auth/AuthShell.tsx");
   expect(src).toContain("Masuk");
   expect(src).toContain("Kata Sandi");
-  expect(src).toContain("Masukkan kredensial Anda untuk melanjutkan");
+  expect(src).toContain("Masukkan email dan kata sandi Anda.");
   expect(src).toContain("Kesalahan jaringan");
   expect(src).toContain("Gagal masuk");
   expect(src).toContain("Memproses…");
@@ -156,7 +156,7 @@ test("AuthShell: login form uses Indonesian", () => {
 
 test("AuthShell: change-password form uses Indonesian", () => {
   const src = readSource("auth/AuthShell.tsx");
-  expect(src).toContain("Perubahan kata sandi diperlukan");
+  expect(src).toContain("Buat kata sandi baru");
   expect(src).toContain("Kata sandi saat ini");
   expect(src).toContain("Kata sandi baru");
   expect(src).toContain("Ubah Kata Sandi");

@@ -76,6 +76,45 @@ Newest first. Nothing here is implemented until a task says so.
   child becomes an active student, and payment follows D-03; all classes
   train on Tuesday and Saturday only.
 
+## 2026-12-11
+
+Decided by the owner after Pass 2 (parent pages).
+
+### D-06: No limit on skips and moves
+- Decision: a parent may skip and move sessions as often as they want. The
+  one-skip-per-package rule and the two-moves-per-session rule are removed.
+- Built on 2026-12-11: the two checks were removed from
+  `src/lib/domain/entitlements.ts`. The same code serves the admin skip, so
+  admins are no longer limited either.
+- Not changed: the `skip_allowance` column and the
+  `NORMAL_MOVE_LIMIT_PER_ENTITLEMENT` setting still exist but are not
+  enforced. Every skip still creates a makeup right, and capacity, class and
+  date rules still apply.
+- Not verified: two concurrency tests that need a real PostgreSQL (T8, T14)
+  asserted the old limits. They are skipped and need a rewrite.
+
+### D-07: Logout landing by role
+- Decision: a parent goes to the public landing page after logout. Admins
+  and coaches stay on their login form with the notice "Anda sudah keluar."
+- Built on 2026-12-11 in `src/components/auth/AuthShell.tsx`. Not checked in
+  a browser.
+
+### D-08: A parent cannot skip or move a started session
+- Decision: confirmed. Once a session has started, a parent cannot skip or
+  move it. An admin still can.
+- Built in Pass 2 fix round 2.
+
+### D-09: Parents see attendance notes and video notes
+- Decision: confirmed. Both are meant for parents. No change needed.
+- Consequence: coaches and admins must write these notes knowing parents
+  read them. The admin and coach screens do not say so yet (Pass 3 and 4).
+
+### D-10: Video categories are managed by the admin
+- Decision: video categories become a list the admin can create, edit and
+  delete, instead of free text. The owner gives the first list later.
+- Not built. Planned for Pass 3 (admin pages), because the category is
+  chosen when a video is uploaded.
+
 ## Still open (no decision yet)
 
 | Topic | Where it came from |

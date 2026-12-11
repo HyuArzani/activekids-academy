@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useContextFetch, type FetchState } from "@/lib/parent-ui/useContextFetch";
 import { FetchStateView } from "./FetchStateView";
-import { formatDate, entitlementStatusLabel } from "@/lib/parent-ui/format";
+import { entitlementStatusLabel, formatDateTime, packageStatusLabel } from "@/lib/parent-ui/format";
 
 interface Entitlement {
   id: string;
@@ -64,11 +64,10 @@ export function ChildPackages({
                     <div>
                       <p className="font-medium">{pkg.packageName}</p>
                       <p className="text-sm text-muted-foreground">
-                        Dibeli: {formatDate(pkg.purchasedAt)}
+                        Dibeli: {formatDateTime(pkg.purchasedAt).date}
                       </p>
                     </div>
-                    <Badge variant={pkg.packageStatus === "active" ? "default" : "secondary"}>
-                      {pkg.packageStatus === "active" ? "Aktif" : pkg.packageStatus}
+                    <Badge variant={pkg.packageStatus === "active" ? "default" : "secondary"}>{packageStatusLabel(pkg.packageStatus)}
                     </Badge>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-3 text-sm">

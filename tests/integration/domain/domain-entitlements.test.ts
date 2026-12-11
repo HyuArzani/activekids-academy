@@ -4,7 +4,7 @@
  *
  * Tests invariants #2–#6, #9:
  *   #2  original_occurrence_id immutable once set (DB trigger + domain).
- *   #3  at most one skip per package; second skip fails.
+ *   #3  (removed by owner decision D-06) no skip limit per package; a second skip succeeds.
  *   #4  skip releases occurrence, eligible for makeup.
  *   #5  makeup doesn't consume skip or duplicate.
  *   #6  academy-cancel doesn't consume skip.
@@ -122,7 +122,7 @@ test("adminCorrect cannot change original_occurrence_id (trigger blocks it)", as
   }
 });
 
-// === Invariant #3: at most one skip per package; second skip fails =======
+// === Former invariant #3, removed by D-06: no skip limit per package =====
 
 test("skip succeeds for the first entitlement (consumes skip allowance)", async () => {
   const { entitlementIds } = await purchaseAndAssign();
@@ -143,7 +143,7 @@ test("skip succeeds for the first entitlement (consumes skip allowance)", async 
   expect((ent.rows[0] as { assigned_occurrence_id: string | null }).assigned_occurrence_id).toBeNull();
 });
 
-test("second skip for the same package is rejected with CONFLICT", async () => {
+test("D-06: a second skip for the same package succeeds", async () => {
   const { entitlementIds } = await purchaseAndAssign();
 
   // First skip succeeds.
@@ -152,17 +152,16 @@ test("second skip for the same package is rejected with CONFLICT", async () => {
     reason: "First skip",
   }, setup.db);
 
-  // Second skip (different entitlement, same package) should fail.
-  try {
-    await skipEntitlement(setup.admin, ACADEMY_ID, {
-      entitlementId: entitlementIds[1]!,
-      reason: "Second skip",
-    }, setup.db);
-    expect.fail("should have thrown");
-  } catch (err) {
-    expect((err as AppError).code).toBe("CONFLICT");
-    expect((err as AppError).message).toContain("Skip allowance exceeded");
-  }
+  // Second skip (different entitlement, same package) also succeeds.
+  await skipEntitlement(setup.admin, ACADEMY_ID, {
+    entitlementId: entitlementIds[1]!,
+    reason: "Second skip",
+  }, setup.db);
+  const rows = await setup.db.query<{ c: number }>(
+    `SELECT COUNT(*)::int AS c FROM session_entitlements WHERE id::text = ANY($1::text[]) AND status = 'skipped' AND skip_used = TRUE;`,
+    [[entitlementIds[0]!, entitlementIds[1]!]],
+  );
+  expect((rows.rows[0] as { c: number }).c).toBe(2);
 });
 
 // === Invariant #4: skip releases occurrence, eligible for makeup =======

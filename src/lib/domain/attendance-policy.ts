@@ -4,7 +4,10 @@ export function isAttendanceStatus(value: unknown): value is AttendanceStatus {
   return value === "present" || value === "absent" || value === "excused";
 }
 
-/** Lock starts at midnight Asia/Jakarta on the date seven days after occurrence. */
+/** Days after the occurrence date when scheduling history locks (parent skip, move, makeup). */
+export const HISTORY_LOCK_DAYS = 7;
+
+/** Lock starts at midnight Asia/Jakarta on the date HISTORY_LOCK_DAYS after occurrence. */
 export function isAttendanceHistoryLocked(occurrenceDate: Date | string, now: Date = new Date()): boolean {
   let dateText: string;
   if (occurrenceDate instanceof Date) {
@@ -25,6 +28,6 @@ export function isAttendanceHistoryLocked(occurrenceDate: Date | string, now: Da
   const utcDate = new Date(`${dateText}T00:00:00Z`);
   if (!Number.isFinite(utcDate.getTime()) || utcDate.toISOString().slice(0, 10) !== dateText) return true;
   const boundary = new Date(`${dateText}T00:00:00+07:00`);
-  boundary.setUTCDate(boundary.getUTCDate() + 7);
+  boundary.setUTCDate(boundary.getUTCDate() + HISTORY_LOCK_DAYS);
   return !Number.isFinite(now.getTime()) || now.getTime() >= boundary.getTime();
 }

@@ -28,12 +28,11 @@
 
 import type { DbClient, TxClient } from "@/lib/db";
 import { getDb } from "@/lib/db";
-import { Err } from "@/lib/errors";
+import { AppError, Err } from "@/lib/errors";
 import { writeAudit } from "@/lib/audit/writer";
 import type { Principal } from "@/lib/auth/principal";
 import { requireRole } from "@/lib/auth/principal";
 import { isRetryableConflict } from "@/lib/db/pg-errors";
-import { env } from "@/lib/env";
 import {
   requireAcademyContext,
   loadEntitlementInAcademy,
@@ -90,6 +89,7 @@ async function verifyGuardianAccessForEntitlement(
   principal: Principal,
   academyId: string,
   entitlementId: string,
+  expectedStudentId?: string,
 ): Promise<string> {
   const result = await tx.query<{ student_id: string; c: number }>(
     `SELECT sp.student_id, COUNT(*)::int AS c
@@ -106,10 +106,15 @@ async function verifyGuardianAccessForEntitlement(
   if (!row || row.c === 0) {
     throw Err.notFound("Entitlement not found.");
   }
+  // The student in the URL must own the entitlement. "Not this student" and
+  // "does not exist" give the same 404 so the URL reveals nothing extra.
+  if (expectedStudentId !== undefined && row.student_id !== expectedStudentId) {
+    throw Err.notFound("Entitlement not found.");
+  }
   return row.student_id;
 }
 
-// === Skip (student-initiated, consumes the one-skip allowance) ===========
+// === Skip (student-initiated; no limit per package) =====================
 
 export interface SkipInput {
   entitlementId: string;
@@ -117,12 +122,12 @@ export interface SkipInput {
 }
 
 /**
- * Skip an entitlement. Consumes the package's one-skip allowance.
+ * Skip an entitlement.
  * Sets status='skipped', assigned_occurrence_id=NULL, skip_used=TRUE.
  * The entitlement is NOT deleted — it remains eligible for a makeup.
  *
- * Invariant #3: at most one skip per package. A second skip for the
- * same package is rejected with CONFLICT.
+ * Owner decision D-06 (2026-12-11): there is no limit on skips per package.
+ * student_packages.skip_allowance is no longer enforced.
  */
 export async function skipEntitlement(
   principal: Principal,
@@ -149,7 +154,7 @@ async function skipEntitlementCore(
   academyId: string,
   entitlementId: string,
   reason: string | undefined,
-): Promise<{ skipAllowanceUsed: number; skipAllowanceRemaining: number }> {
+): Promise<{ skipAllowanceUsed: number }> {
   // Load + lock the entitlement (canonical first lock).
   const entitlement = await loadEntitlementInAcademy(tx, entitlementId, academyId);
   await tx.query(`SELECT id FROM session_entitlements WHERE id = $1 FOR UPDATE;`, [entitlement.id]);
@@ -165,7 +170,7 @@ async function skipEntitlementCore(
   const pkg = await loadStudentPackageInAcademy(tx, entitlement.student_package_id, academyId);
   await tx.query(`SELECT id FROM student_packages WHERE id = $1 FOR UPDATE;`, [pkg.id]);
 
-  // Check the one-skip-per-package rule.
+  // Count the skips already used on this package (reported, not limited: D-06).
   const skipCountResult = await tx.query<{ c: number }>(
     `SELECT COUNT(*)::int AS c
        FROM session_entitlements
@@ -173,12 +178,6 @@ async function skipEntitlementCore(
     [pkg.id],
   );
   const skipCount = (skipCountResult.rows[0] as { c: number }).c;
-  if (skipCount >= pkg.skip_allowance) {
-    throw Err.conflict(
-      `Skip allowance exceeded (${skipCount}/${pkg.skip_allowance} used). A second skip is not allowed.`,
-      "skip_allowance_exceeded",
-    );
-  }
 
   // Record the before state for the event.
   const beforeState = {
@@ -227,7 +226,6 @@ async function skipEntitlementCore(
 
   return {
     skipAllowanceUsed: skipCount + 1,
-    skipAllowanceRemaining: pkg.skip_allowance - (skipCount + 1),
   };
 }
 
@@ -280,6 +278,7 @@ async function assignMakeupCore(
   entitlementId: string,
   newOccurrenceId: string,
   reason: string | undefined,
+  parentRules = false,
 ): Promise<{ originalOccurrenceId: string | null; assignedOccurrenceId: string }> {
   // Load + lock the entitlement (canonical first lock).
   const entitlement = await loadEntitlementInAcademy(tx, entitlementId, academyId);
@@ -298,6 +297,19 @@ async function assignMakeupCore(
 
   if (occ.status !== "planned") {
     throw Err.conflict(`Cannot assign makeup: occurrence status is '${occ.status}', must be 'planned'.`, "occurrence_not_planned");
+  }
+
+  // Parent path only (admin makeup keeps its current rules). The same rules
+  // as parent move and getEligibleOccurrences: the destination must not have
+  // started, and it must belong to the class the package was bought for.
+  if (parentRules) {
+    if (new Date(occ.start_at).getTime() <= Date.now()) {
+      throw Err.conflict("Cannot assign makeup to a past or already-started occurrence.", "past_occurrence");
+    }
+    const pkg = await loadStudentPackageInAcademy(tx, entitlement.student_package_id, academyId);
+    if (occ.class_id !== pkg.class_id_at_purchase) {
+      throw Err.conflict("Destination occurrence does not belong to the package's class.", "class_mismatch");
+    }
   }
 
   // Per Decision 2: the occurrence must belong to the CURRENT active
@@ -876,6 +888,8 @@ export async function assignUnassignedEntitlements(
 
 export interface ParentMoveInput {
   entitlementId: string;
+  /** Student id from the URL. When set, the entitlement must belong to it. */
+  expectedStudentId?: string;
   destinationOccurrenceId: string;
   expectedCurrentOccurrenceId: string;
   idempotencyKey: string;
@@ -889,12 +903,13 @@ export interface ParentMoveResult {
   assignedOccurrenceId: string;
   status: string;
   moveCountUsed: number;
-  moveCountRemaining: number;
   noOp: boolean;
 }
 
 export interface ParentSkipInput {
   entitlementId: string;
+  /** Student id from the URL. When set, the entitlement must belong to it. */
+  expectedStudentId?: string;
   idempotencyKey: string;
   reason?: string;
 }
@@ -904,11 +919,12 @@ export interface ParentSkipResult {
   entitlementId: string;
   status: string;
   skipAllowanceUsed: number;
-  skipAllowanceRemaining: number;
 }
 
 export interface ParentMakeupInput {
   entitlementId: string;
+  /** Student id from the URL. When set, the entitlement must belong to it. */
+  expectedStudentId?: string;
   destinationOccurrenceId: string;
   idempotencyKey: string;
   reason?: string;
@@ -1012,7 +1028,7 @@ export async function moveEntitlement(
     db.withTxSerializable(async (tx) => {
       // 1. Guardian access (inside tx, TOCTOU-safe). Returns studentId.
       const studentId = await verifyGuardianAccessForEntitlement(
-        tx, principal, academyId, input.entitlementId,
+        tx, principal, academyId, input.entitlementId, input.expectedStudentId,
       );
 
       // 2. Compute canonical body hash.
@@ -1054,7 +1070,6 @@ export async function moveEntitlement(
           [entitlement.id],
         );
         const moveCountUsed = (moveCountResult.rows[0] as { c: number }).c;
-        const moveLimit = env.NORMAL_MOVE_LIMIT_PER_ENTITLEMENT;
         const result: ParentMoveResult = {
           operation: "move",
           entitlementId: entitlement.id,
@@ -1062,7 +1077,6 @@ export async function moveEntitlement(
           assignedOccurrenceId: entitlement.assigned_occurrence_id!,
           status: entitlement.status,
           moveCountUsed,
-          moveCountRemaining: Math.max(0, moveLimit - moveCountUsed),
           noOp: true,
         };
         await insertIdempotencyRecord(
@@ -1093,7 +1107,16 @@ export async function moveEntitlement(
       const destOcc = occMap.get(input.destinationOccurrenceId)!;
       const sourceOcc = occMap.get(input.expectedCurrentOccurrenceId)!;
       if (isAttendanceHistoryLocked(sourceOcc.occurrence_date)) {
-        throw Err.forbidden("Scheduling history is locked seven days after the occurrence.");
+        throw new AppError({
+          code: "FORBIDDEN",
+          message: "Scheduling history is locked seven days after the occurrence.",
+          detail: "history_locked",
+        });
+      }
+      // A parent cannot move a session that has started, from its source side.
+      // Checked after the history lock, so an old session keeps history_locked.
+      if (new Date(sourceOcc.start_at).getTime() <= Date.now()) {
+        throw Err.conflict("Cannot move a session that has already started.", "past_occurrence");
       }
 
       // 8. Historical lock: destination must be in the future.
@@ -1129,17 +1152,13 @@ export async function moveEntitlement(
         throw Err.conflict(`Occurrence capacity exceeded (${activeCount + 1}/${destOcc.capacity}).`, "destination_full");
       }
 
-      // 13. Move-limit check (inside the same tx as the UPDATE).
+      // 13. Count earlier moves (reported, not limited: owner decision D-06).
       const moveCountResult = await tx.query<{ c: number }>(
         `SELECT COUNT(*)::int AS c FROM entitlement_events
           WHERE entitlement_id = $1 AND event_type = 'normal_moved';`,
         [entitlement.id],
       );
       const moveCountUsed = (moveCountResult.rows[0] as { c: number }).c;
-      const moveLimit = env.NORMAL_MOVE_LIMIT_PER_ENTITLEMENT;
-      if (moveCountUsed >= moveLimit) {
-        throw Err.conflict(`Move allowance exceeded (${moveCountUsed}/${moveLimit}).`, "move_limit_exceeded");
-      }
 
       // 14. UPDATE entitlement (assigned only — never original_occurrence_id).
       const beforeState = { assigned_occurrence_id: entitlement.assigned_occurrence_id };
@@ -1173,7 +1192,6 @@ export async function moveEntitlement(
         assignedOccurrenceId: input.destinationOccurrenceId,
         status: "active",
         moveCountUsed: moveCountUsed + 1,
-        moveCountRemaining: Math.max(0, moveLimit - (moveCountUsed + 1)),
         noOp: false,
       };
       await insertIdempotencyRecord(
@@ -1212,7 +1230,7 @@ export async function parentSkipEntitlement(
     db.withTxSerializable(async (tx) => {
       // 1. Guardian access.
       const studentId = await verifyGuardianAccessForEntitlement(
-        tx, principal, academyId, input.entitlementId,
+        tx, principal, academyId, input.entitlementId, input.expectedStudentId,
       );
 
       // 2. Compute canonical body hash.
@@ -1248,7 +1266,16 @@ export async function parentSkipEntitlement(
       }
       const currentOccurrence = await loadOccurrenceInAcademy(tx, assignedOccurrenceId, academyId);
       if (isAttendanceHistoryLocked(currentOccurrence.occurrence_date)) {
-        throw Err.forbidden("Scheduling history is locked seven days after the occurrence.");
+        throw new AppError({
+          code: "FORBIDDEN",
+          message: "Scheduling history is locked seven days after the occurrence.",
+          detail: "history_locked",
+        });
+      }
+      // A parent cannot skip a session that has started (attendance may exist).
+      // Checked after the history lock, so an old session keeps history_locked.
+      if (new Date(currentOccurrence.start_at).getTime() <= Date.now()) {
+        throw Err.conflict("Cannot skip a session that has already started.", "past_occurrence");
       }
       const coreResult = await skipEntitlementCore(
         tx, principal, academyId, input.entitlementId, input.reason,
@@ -1260,7 +1287,6 @@ export async function parentSkipEntitlement(
         entitlementId: input.entitlementId,
         status: "skipped",
         skipAllowanceUsed: coreResult.skipAllowanceUsed,
-        skipAllowanceRemaining: coreResult.skipAllowanceRemaining,
       };
       await insertIdempotencyRecord(
         tx, academyId, entitlement.id, input.idempotencyKey, bodyHash, "skip", result, false,
@@ -1288,7 +1314,7 @@ export async function parentAssignMakeup(
     db.withTxSerializable(async (tx) => {
       // 1. Guardian access.
       const studentId = await verifyGuardianAccessForEntitlement(
-        tx, principal, academyId, input.entitlementId,
+        tx, principal, academyId, input.entitlementId, input.expectedStudentId,
       );
 
       // 2. Compute canonical body hash.
@@ -1316,7 +1342,7 @@ export async function parentAssignMakeup(
 
       // 5. Perform the makeup (delegates to the shared core — same tx).
       const coreResult = await assignMakeupCore(
-        tx, principal, academyId, input.entitlementId, input.destinationOccurrenceId, input.reason,
+        tx, principal, academyId, input.entitlementId, input.destinationOccurrenceId, input.reason, true,
       );
 
       // 6. Build result + insert idempotency record.

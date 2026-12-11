@@ -5,9 +5,12 @@
  *
  * Uses refs for urlBuilder and onSessionExpired so the effect doesn't
  * re-run when the caller's memoized callbacks change identity.
+ *
+ * Error text is never the server's message: it goes through parentErrorFromResponse.
  */
 
 import { useState, useEffect, useRef } from "react";
+import { parentErrorFromResponse, PARENT_NETWORK_ERROR } from "@/lib/parent-ui/messages";
 
 export interface FetchState<T> {
   status: "loading" | "success" | "error";
@@ -60,16 +63,18 @@ export function useContextFetch<T>(
           if (!cancelled) onExpiredRef.current?.();
           return;
         }
-        const data = (await res.json()) as { error?: { message?: string } } & T;
-        if (cancelled) return;
         if (!res.ok) {
-          setState({ status: "error", contextId: id, message: (data as { error?: { message?: string } }).error?.message ?? `Error ${res.status}` });
+          const message = await parentErrorFromResponse(res);
+          if (cancelled) return;
+          setState({ status: "error", contextId: id, message });
           return;
         }
+        const data = (await res.json()) as T;
+        if (cancelled) return;
         setState({ status: "success", contextId: id, data });
       } catch {
         if (cancelled) return;
-        setState({ status: "error", contextId: id, message: "Kesalahan jaringan — tidak dapat terhubung ke server" });
+        setState({ status: "error", contextId: id, message: PARENT_NETWORK_ERROR });
       }
     })();
     return () => { cancelled = true; };
@@ -86,16 +91,18 @@ export function useContextFetch<T>(
           onExpiredRef.current?.();
           return;
         }
-        const data = (await res.json()) as { error?: { message?: string } } & T;
-        if (id !== contextIdRef.current) return;
         if (!res.ok) {
-          setState({ status: "error", contextId: id, message: (data as { error?: { message?: string } }).error?.message ?? `Error ${res.status}` });
+          const message = await parentErrorFromResponse(res);
+          if (id !== contextIdRef.current) return;
+          setState({ status: "error", contextId: id, message });
           return;
         }
+        const data = (await res.json()) as T;
+        if (id !== contextIdRef.current) return;
         setState({ status: "success", contextId: id, data });
       } catch {
         if (id !== contextIdRef.current) return;
-        setState({ status: "error", contextId: id, message: "Kesalahan jaringan — tidak dapat terhubung ke server" });
+        setState({ status: "error", contextId: id, message: PARENT_NETWORK_ERROR });
       }
     })();
   };

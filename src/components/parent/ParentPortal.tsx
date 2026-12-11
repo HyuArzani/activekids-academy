@@ -2,12 +2,13 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Users, RefreshCw, Loader2, AlertCircle, ArrowLeft, CalendarDays, Package, ClipboardCheck, ClipboardList, FileText, Video, LayoutDashboard } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DashboardLayout, type DashboardNavItem } from "@/components/dashboard/DashboardLayout";
-import { formatDateTime } from "@/lib/parent-ui/format";
+import { attendanceLabel, formatDateTime } from "@/lib/parent-ui/format";
+import { parentErrorFromResponse, PARENT_NETWORK_ERROR } from "@/lib/parent-ui/messages";
 import { ChildSchedule } from "./ChildSchedule";
 import { ChildPackages } from "./ChildPackages";
 import { ChildAttendance } from "./ChildAttendance";
@@ -87,16 +88,16 @@ export function ParentPortal({ memberships, selectedAcademyId, onSelectAcademy, 
         onSessionExpired();
         return;
       }
-      const data = (await res.json()) as { error?: { message?: string } } & Partial<DashboardSummary>;
       if (academyId !== selectedAcademyIdRef.current) return;
-      if (!res.ok || data.childrenCount === undefined) {
-        setState({ status: "error", academyId, message: data.error?.message ?? `Error ${res.status}` });
+      if (!res.ok) {
+        setState({ status: "error", academyId, message: await parentErrorFromResponse(res) });
         return;
       }
-      setState({ status: "success", academyId, data: data as DashboardSummary });
+      const data = (await res.json()) as DashboardSummary;
+      setState({ status: "success", academyId, data });
     } catch {
       if (academyId !== selectedAcademyIdRef.current) return;
-      setState({ status: "error", academyId, message: "Kesalahan jaringan — tidak dapat terhubung ke server" });
+      setState({ status: "error", academyId, message: PARENT_NETWORK_ERROR });
     }
   }, [onSessionExpired]);
 
@@ -115,16 +116,19 @@ export function ParentPortal({ memberships, selectedAcademyId, onSelectAcademy, 
           if (!cancelled) onSessionExpired();
           return;
         }
-        const data = (await res.json()) as { error?: { message?: string } } & Partial<DashboardSummary>;
         if (cancelled) return;
-        if (!res.ok || data.childrenCount === undefined) {
-          setState({ status: "error", academyId, message: data.error?.message ?? `Error ${res.status}` });
+        if (!res.ok) {
+          const message = await parentErrorFromResponse(res);
+          if (cancelled) return;
+          setState({ status: "error", academyId, message });
           return;
         }
-        setState({ status: "success", academyId, data: data as DashboardSummary });
+        const data = (await res.json()) as DashboardSummary;
+        if (cancelled) return;
+        setState({ status: "success", academyId, data });
       } catch {
         if (cancelled) return;
-        setState({ status: "error", academyId, message: "Kesalahan jaringan — tidak dapat terhubung ke server" });
+        setState({ status: "error", academyId, message: PARENT_NETWORK_ERROR });
       }
     })();
     return () => { cancelled = true; };
@@ -161,7 +165,7 @@ export function ParentPortal({ memberships, selectedAcademyId, onSelectAcademy, 
   const topActions =
     parentMemberships.length > 1 ? (
       <Select value={selectedAcademyId} onValueChange={onSelectAcademy}>
-        <SelectTrigger id="parent-academy-select" aria-label="Pilih akademi" className="h-10 w-[156px] border-[#08251a]/10 bg-white sm:w-[220px]">
+        <SelectTrigger id="parent-academy-select" aria-label="Pilih akademi" className="h-11 w-[156px] border-[#08251a]/10 bg-white sm:w-[220px]">
           <SelectValue placeholder="Pilih akademi" />
         </SelectTrigger>
         <SelectContent>
@@ -208,7 +212,7 @@ export function ParentPortal({ memberships, selectedAcademyId, onSelectAcademy, 
         >
         <div className="space-y-4">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="sm" onClick={() => setSelectedStudent(null)} className="gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setSelectedStudent(null)} className="min-h-11 gap-2">
               <ArrowLeft className="h-4 w-4" aria-hidden /> Kembali
             </Button>
             <div>
@@ -273,7 +277,7 @@ export function ParentPortal({ memberships, selectedAcademyId, onSelectAcademy, 
               <AlertCircle className="h-5 w-5 text-destructive flex-shrink-0 mt-0.5" aria-hidden />
               <div className="flex-1">
                 <p className="text-sm font-medium text-destructive">{(state as { message: string }).message}</p>
-                <Button variant="outline" size="sm" className="mt-3 gap-2" onClick={() => fetchSummary(selectedAcademyId)}>
+                <Button variant="outline" className="mt-3 min-h-11 gap-2" onClick={() => fetchSummary(selectedAcademyId)}>
                   <RefreshCw className="h-4 w-4" aria-hidden /> Coba lagi
                 </Button>
               </div>
@@ -319,13 +323,17 @@ function ParentOverview({ data, onSelectChild }: { data: DashboardSummary; onSel
         <h3 className="text-sm font-medium text-muted-foreground mb-3">Anak Saya</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           {data.children.map((child) => (
-            <Card key={child.studentId} className="cursor-pointer hover:border-primary/50 transition-colors" onClick={() => onSelectChild(child.studentId)}>
+            <Card key={child.studentId} className="transition-colors hover:border-primary/50">
               <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">{child.fullName}</p>
-                    <p className="text-sm text-muted-foreground">{child.className ?? "Kelas belum ditentukan"}</p>
-                  </div>
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onSelectChild(child.studentId)}
+                    className="min-h-11 min-w-0 flex-1 rounded-sm text-left"
+                  >
+                    <span className="block font-medium">{child.fullName}</span>
+                    <span className="block text-sm text-muted-foreground">{child.className ?? "Kelas belum ditentukan"}</span>
+                  </button>
                   {child.enrollmentActive ? (
                     <Badge variant="default">Aktif</Badge>
                   ) : (
@@ -375,14 +383,15 @@ function ParentOverview({ data, onSelectChild }: { data: DashboardSummary; onSel
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {data.recentAttendance.slice(0, 5).map((a, i) => (
-              <div key={i} className="flex items-center justify-between gap-2 text-sm">
-                <span className="truncate">{a.studentName}</span>
-                <Badge variant={a.status === "present" ? "default" : a.status === "excused" ? "outline" : "destructive"}>
-                  {a.status}
-                </Badge>
-              </div>
-            ))}
+            {data.recentAttendance.slice(0, 5).map((a, i) => {
+              const al = attendanceLabel(a.status);
+              return (
+                <div key={i} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="truncate">{a.studentName}</span>
+                  <Badge variant={al.variant}>{al.label}</Badge>
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
       )}

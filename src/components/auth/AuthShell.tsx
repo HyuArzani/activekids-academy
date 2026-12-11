@@ -18,6 +18,10 @@ import { PublicFooter, PublicNavbar } from "@/components/public/PublicSiteChrome
 import { publicSiteConfig } from "@/config/public-site";
 import { usePublicNavHidden } from "@/components/public/use-public-nav-hidden";
 import { hrefWithAcademy, publicAcademyIdFromParam } from "@/lib/domain/public-academy";
+import { parentErrorFromResponse } from "@/lib/parent-ui/messages";
+
+const SESSION_ENDED_NOTICE = "Sesi Anda sudah berakhir. Silakan masuk kembali.";
+const LOGGED_OUT_NOTICE = "Anda sudah keluar.";
 
 interface SanitizedPrincipal {
   userId: string;
@@ -96,6 +100,8 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
   const [loginState, setLoginState] = useState<FormState>(INITIAL_FORM);
   const [pwForm, setPwForm] = useState({ currentPassword: "", newPassword: "" });
   const [pwState, setPwState] = useState<FormState>(INITIAL_FORM);
+  // Notice shown above the login form after a logout or an expired session.
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   // Shared academy selection across admin + parent views.
   const [selectedAcademyId, setSelectedAcademyId] = useState("");
   const isAuthenticatedDashboard =
@@ -153,21 +159,24 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoginState({ loading: true, error: null, success: null });
+    setSessionNotice(null);
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(loginForm),
       });
-      const data = (await res.json()) as { principal?: SanitizedPrincipal; error?: { message?: string } };
       if (!res.ok) {
+        // The server message is never shown. A 401 is a wrong email or password.
+        const reason = res.status === 401 ? "Email atau kata sandi salah." : await parentErrorFromResponse(res);
         setLoginState({
           loading: false,
-          error: data.error?.message ?? "Gagal masuk",
+          error: `Gagal masuk. ${reason}`,
           success: null,
         });
         return;
       }
+      const data = (await res.json()) as { principal?: SanitizedPrincipal };
       if (data.principal) {
         setPrincipal(data.principal);
         const selectedMembership =
@@ -207,18 +216,24 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
     }
     setPrincipal(null);
     setSelectedAcademyId("");
-    setView("landing");
-    router.replace("/domain");
+    // Owner decision D-07: a parent goes to the public landing page after
+    // logout. Admins and coaches stay on their login form with a notice.
+    if (mode === "parent") {
+      router.replace("/");
+      return;
+    }
+    setSessionNotice(LOGGED_OUT_NOTICE);
+    setView("loginForm");
   }
 
-  // Called when a parent-portal fetch returns 401 (session expired).
-  // Resets to the landing view without calling the logout API (the session
-  // is already invalid; calling logout would be redundant).
+  // Called when a portal fetch returns 401 (session expired).
+  // Shows the login form with a notice, without calling the logout API (the
+  // session is already invalid; calling logout would be redundant).
   function handleSessionExpired() {
     setPrincipal(null);
     setSelectedAcademyId("");
-    setView("landing");
-    router.replace("/domain");
+    setSessionNotice(SESSION_ENDED_NOTICE);
+    setView("loginForm");
   }
 
   async function handleChangePassword(e: React.FormEvent) {
@@ -240,15 +255,15 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
         },
         body: JSON.stringify(pwForm),
       });
-      const data = (await res.json()) as { principal?: SanitizedPrincipal; error?: { message?: string } };
       if (!res.ok) {
         setPwState({
           loading: false,
-          error: data.error?.message ?? "Gagal mengubah kata sandi",
+          error: `Gagal mengubah kata sandi. ${await parentErrorFromResponse(res)}`,
           success: null,
         });
         return;
       }
+      const data = (await res.json()) as { principal?: SanitizedPrincipal };
       if (data.principal) {
         setPrincipal(data.principal);
         const selectedMembership =
@@ -353,15 +368,21 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
               <CardTitle className="flex items-center gap-2">
                 <LogIn className="h-5 w-5" aria-hidden /> Masuk
               </CardTitle>
-              <CardDescription>Masukkan kredensial Anda untuk melanjutkan.</CardDescription>
+              <CardDescription>Masukkan email dan kata sandi Anda.</CardDescription>
             </CardHeader>
             <CardContent>
+              {sessionNotice && (
+                <p role="status" className="mb-4 rounded-md border bg-muted/30 p-3 text-sm">
+                  {sessionNotice}
+                </p>
+              )}
               <form onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
                   <Input
                     id="email"
                     type="email"
+                    className="h-11"
                     autoComplete="email"
                     required
                     value={loginForm.email}
@@ -374,6 +395,7 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
                   <Input
                     id="password"
                     type="password"
+                    className="h-11"
                     autoComplete="current-password"
                     required
                     minLength={8}
@@ -383,12 +405,12 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
                   />
                 </div>
                 {loginState.error && (
-                  <p className="text-sm text-destructive flex items-center gap-2">
+                  <p role="alert" className="text-sm text-destructive flex items-center gap-2">
                     <AlertCircle className="h-4 w-4" aria-hidden />
                     {loginState.error}
                   </p>
                 )}
-                <Button type="submit" className="w-full" disabled={loginState.loading}>
+                <Button type="submit" className="h-11 w-full" disabled={loginState.loading}>
                   {loginState.loading ? "Memproses…" : "Masuk"}
                 </Button>
                 <p className="text-xs text-muted-foreground">
@@ -397,8 +419,7 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className="w-full"
+                  className="h-11 w-full"
                   onClick={() => router.push("/")}
                 >
                   ← Kembali ke halaman akademi
@@ -412,7 +433,7 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
           <Card className="mx-auto max-w-md border-amber-300">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-amber-700 dark:text-amber-400">
-                <KeyRound className="h-5 w-5" aria-hidden /> Perubahan kata sandi diperlukan
+                <KeyRound className="h-5 w-5" aria-hidden /> Buat kata sandi baru
               </CardTitle>
               <CardDescription>
                 Akun Anda dibuat dengan kata sandi awal. Anda harus
@@ -426,6 +447,7 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
                   <Input
                     id="currentPassword"
                     type="password"
+                    className="h-11"
                     autoComplete="current-password"
                     required
                     value={pwForm.currentPassword}
@@ -438,6 +460,7 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
                   <Input
                     id="newPassword"
                     type="password"
+                    className="h-11"
                     autoComplete="new-password"
                     required
                     minLength={8}
@@ -447,7 +470,7 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
                   />
                 </div>
                 {pwState.error && (
-                  <p className="text-sm text-destructive flex items-center gap-2">
+                  <p role="alert" className="text-sm text-destructive flex items-center gap-2">
                     <AlertCircle className="h-4 w-4" aria-hidden />
                     {pwState.error}
                   </p>
@@ -458,7 +481,7 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
                     {pwState.success}
                   </p>
                 )}
-                <Button type="submit" className="w-full" disabled={pwState.loading}>
+                <Button type="submit" className="h-11 w-full" disabled={pwState.loading}>
                   {pwState.loading ? "Mengubah…" : "Ubah Kata Sandi"}
                 </Button>
               </form>
