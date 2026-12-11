@@ -47,7 +47,7 @@ test("layout: metadata uses ActiveKids Academy and the local icon", () => {
   // Template keywords removed; the icon comes from src/app/icon.svg.
   expect(SRC).not.toContain("keywords:");
   expect(SRC).not.toContain("z-cdn.chatglm.cn");
-  expect(SRC).toContain("authors:");
+  expect(SRC).toContain('authors: [{ name: "ActiveKids Academy" }]');
   // OpenGraph title + siteName + type.
   expect(SRC).toContain("siteName: \"ActiveKids Academy\"");
   expect(SRC).toContain("type: \"website\"");

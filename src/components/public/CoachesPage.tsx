@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Activity, ArrowRight, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { publicSiteConfig } from "@/config/public-site";
@@ -11,8 +12,9 @@ import {
   PublicNavbar,
   SectionEyebrow,
   VideoPreview,
-  type PublicNavId,
 } from "@/components/public/PublicSiteChrome";
+import { computeHiddenNav } from "@/components/public/public-nav";
+import { hrefWithAcademy, publicAcademyIdFromParam } from "@/lib/domain/public-academy";
 
 interface CoachContent {
   name: string;
@@ -48,6 +50,8 @@ const philosophyIcons = {
 const PRIMARY_CTA = "h-11 bg-[#c8e600] font-bold text-[#08251a] hover:bg-[#d9f528]";
 
 export function CoachesPage() {
+  // The academy comes from ?academyId=, the same way as the other public views.
+  const academyId = publicAcademyIdFromParam(useSearchParams().get("academyId"));
   const [page, setPage] = useState<CoachesPageData | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   // Changing `attempt` refetches the content (the "Coba lagi" button).
@@ -58,7 +62,7 @@ export function CoachesPage() {
     void (async () => {
       try {
         const response = await fetch(
-          "/api/public/landing?academyId=00000000-0000-0000-0000-000000000001",
+          `/api/public/landing?academyId=${encodeURIComponent(academyId)}`,
         );
         if (cancelled) return;
         if (!response.ok) {
@@ -74,7 +78,7 @@ export function CoachesPage() {
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [academyId, attempt]);
 
   // Only real content is shown. Empty sections are left out entirely.
   const coaches: CoachContent[] = page?.content?.coaches ?? [];
@@ -82,20 +86,11 @@ export function CoachesPage() {
   const trainingPhotos = publicSiteConfig.coaches.trainingPhotos.filter((photo) => photo.image);
   const hasHeroImage = Boolean(publicSiteConfig.coaches.heroImage);
   const contact = page?.content?.contact ?? publicSiteConfig.contact;
-  const hasContact = Boolean(
-    contact.phone || contact.email || contact.whatsapp ||
-      Object.values(publicSiteConfig.socialLinks).some(Boolean),
-  );
-  const hasSchedule = (page?.content?.schedules?.length ?? 0) > 0;
-  const hidden: PublicNavId[] = [
-    ...(coaches.length > 0 ? [] : (["coaches"] as PublicNavId[])),
-    ...(hasSchedule ? [] : (["schedule"] as PublicNavId[])),
-    ...(hasContact ? [] : (["contact"] as PublicNavId[])),
-  ];
+  const hidden = computeHiddenNav(page, publicSiteConfig);
 
   return (
     <div className="min-h-screen bg-[#08251a] text-[#f5f5ef]">
-      <PublicNavbar activePage="coaches" hidden={hidden} />
+      <PublicNavbar activePage="coaches" hidden={hidden} academyId={academyId} />
 
       <main>
         {loadFailed && (
@@ -130,7 +125,7 @@ export function CoachesPage() {
             </p>
             <div className="mt-8">
               <Button asChild size="lg" className={PRIMARY_CTA}>
-                <Link href="/domain?view=register">
+                <Link href={hrefWithAcademy("/domain?view=register", academyId)}>
                   Gabung Sekarang <ArrowRight className="h-4 w-4" aria-hidden />
                 </Link>
               </Button>
@@ -181,7 +176,7 @@ export function CoachesPage() {
                   Daftarkan anak Anda untuk berlatih bersama tim pelatih kami.
                 </p>
                 <Button asChild className={`mt-6 ${PRIMARY_CTA}`}>
-                  <Link href="/domain?view=register">
+                  <Link href={hrefWithAcademy("/domain?view=register", academyId)}>
                     Gabung Sekarang <ArrowRight className="h-4 w-4" aria-hidden />
                   </Link>
                 </Button>
@@ -278,7 +273,7 @@ export function CoachesPage() {
               </p>
             </div>
             <Button asChild size="lg" className={PRIMARY_CTA}>
-              <Link href="/domain?view=register">
+              <Link href={hrefWithAcademy("/domain?view=register", academyId)}>
                 Daftar Sekarang <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
             </Button>
@@ -286,7 +281,7 @@ export function CoachesPage() {
         </section>
       </main>
 
-      <PublicFooter contact={contact} hidden={hidden} />
+      <PublicFooter contact={contact} hidden={hidden} academyId={academyId} />
     </div>
   );
 }

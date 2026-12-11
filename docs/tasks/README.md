@@ -5,7 +5,7 @@ owner to review before the next one starts.
 
 | Pass | Area | Folder | Status |
 |---|---|---|---|
-| 1 | Landing and public pages | `01-public-pages/` | in progress |
+| 1 | Landing and public pages | `01-public-pages/` | QA passed (round 3); owner review. See `01-public-pages/summary.md` |
 | 2 | Parent pages | `02-parent-pages/` | not started |
 | 3 | Admin pages | `03-admin-pages/` | not started |
 | 4 | Coach pages | `04-coach-pages/` | not started |

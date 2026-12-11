@@ -16,6 +16,8 @@ import { PublicRegistrationForm } from "@/components/public/PublicRegistrationFo
 import { PublicApplicationStatus } from "@/components/public/PublicApplicationStatus";
 import { PublicFooter, PublicNavbar } from "@/components/public/PublicSiteChrome";
 import { publicSiteConfig } from "@/config/public-site";
+import { usePublicNavHidden } from "@/components/public/use-public-nav-hidden";
+import { hrefWithAcademy, publicAcademyIdFromParam } from "@/lib/domain/public-academy";
 
 interface SanitizedPrincipal {
   userId: string;
@@ -50,14 +52,6 @@ interface FormState {
 
 const INITIAL_FORM: FormState = { loading: false, error: null, success: null };
 
-/**
- * The default academy ID shown on the public landing page when no session
- * is active. This matches the seed script's ACADEMY_ID
- * (00000000-0000-0000-0000-000000000001). In a multi-academy deployment,
- * this would be resolved from the domain or a path parameter.
- */
-const DEFAULT_LANDING_ACADEMY_ID = "00000000-0000-0000-0000-000000000001";
-
 function dashboardPathFor(
   principal: SanitizedPrincipal,
   requestedMode: AuthShellMode,
@@ -76,13 +70,9 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   // A public link may carry ?academyId=…; it is kept across the public views.
-  const publicAcademyId = searchParams.get("academyId") || DEFAULT_LANDING_ACADEMY_ID;
+  const publicAcademyId = publicAcademyIdFromParam(searchParams.get("academyId"));
   const publicHref = (target: "login" | "register" | "status") =>
-    `/domain?view=${target}${
-      publicAcademyId !== DEFAULT_LANDING_ACADEMY_ID
-        ? `&academyId=${encodeURIComponent(publicAcademyId)}`
-        : ""
-    }`;
+    hrefWithAcademy(`/domain?view=${target}`, publicAcademyId);
   const [stateView, setView] = useState<View>(
     mode === "public" ? "landing" : "loading",
   );
@@ -93,6 +83,14 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
     mode === "public" && !isPostLogin
       ? publicViewFromParams(searchParams.get("view"))
       : stateView;
+  // Register and status show the same nav and footer links as the landing
+  // page. The links appear only when the landing content for this academy is known.
+  const publicNavHidden = usePublicNavHidden(
+    publicAcademyId,
+    mode === "public" && (view === "registerForm" || view === "applicationStatus"),
+  );
+  // Added to the register URL after a submit. It makes the success screen survive a refresh.
+  const terkirim = searchParams.get("terkirim") === "1";
   const [principal, setPrincipal] = useState<SanitizedPrincipal | null>(null);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [loginState, setLoginState] = useState<FormState>(INITIAL_FORM);
@@ -286,14 +284,22 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
   if (mode === "public" && (view === "registerForm" || view === "applicationStatus")) {
     return (
       <div className="flex min-h-screen flex-col bg-background text-foreground">
-        <PublicNavbar activePage="home" onLoginClick={() => router.push("/domain?view=login")} />
+        <PublicNavbar
+          activePage="home"
+          onLoginClick={() => router.push(publicHref("login"))}
+          hidden={publicNavHidden}
+          academyId={publicAcademyId}
+        />
         <main className="flex-1 pb-12">
           {view === "registerForm" && (
             <PublicRegistrationForm
+              key={terkirim ? "sent" : "form"}
               academyId={publicAcademyId}
+              terkirim={terkirim}
               onBack={() => router.push("/")}
+              onSubmitted={() => router.replace(`${publicHref("register")}&terkirim=1`)}
               onCheckStatus={(applicationId) =>
-                router.push(`/domain?view=status&ref=${encodeURIComponent(applicationId)}`)
+                router.push(`${publicHref("status")}&ref=${encodeURIComponent(applicationId)}`)
               }
             />
           )}
@@ -307,7 +313,7 @@ export function AuthShell({ mode }: { mode: AuthShellMode }) {
             />
           )}
         </main>
-        <PublicFooter />
+        <PublicFooter academyId={publicAcademyId} hidden={publicNavHidden} />
       </div>
     );
   }

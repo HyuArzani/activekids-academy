@@ -46,11 +46,41 @@ Newest first. Nothing here is implemented until a task says so.
   the class assignment. Migration must run on PgLite as well (no
   extensions), as a new numbered file.
 
+### D-05: Registration becomes multi-child with a trial date (V1)
+- Decision: one parent can register more than one child in a single
+  registration. Remove the preferred-communication choice and the class
+  choice. Class is determined by the child's date of birth. The parent picks
+  training days from three options only (Tuesday, Saturday, Tuesday +
+  Saturday) and a trial date from the upcoming available Tuesdays and
+  Saturdays. A trial child appears in the list of children attending the
+  session on the chosen day.
+- Full note, current state, proposed design, and the open questions that
+  must be answered before work starts:
+  `docs/tasks/05-registration-multi-child/note.md`.
+- Answered by the owner the same day:
+  - Semangat is ages 2 to 6, Membara 6 to 12. Advance is by coach selection
+    and is not open for registration.
+  - A child outside the age range is still registered, for admin review.
+  - Training preference and trial date are separate choices. The trial is
+    one calendar date; only Tuesdays and Saturdays can be picked.
+  - One training preference and one trial date for all siblings.
+  - A trial child enters the session roster immediately on registration.
+  - Trial is free; the form may say so.
+  - At most 6 children per registration.
+  - A required Terms and Conditions checkbox, with standard legal text.
+- Further details proposed by the assistant and approved by the owner:
+  under 6 goes to Semangat, 6 up to but not including 13 goes to Membara,
+  age counted on the trial date; the trial calendar shows 4 weeks ahead
+  starting tomorrow; no trial capacity limit in V1; a trial child shows as
+  "Trial" in that one session only; after the trial the admin approves, the
+  child becomes an active student, and payment follows D-03; all classes
+  train on Tuesday and Saturday only.
+
 ## Still open (no decision yet)
 
 | Topic | Where it came from |
 |---|---|
 | Admin screen to create a coach account | `00-content-fill/fix-report.md` |
 | Academy name in the database ("Futsal Academy Default") and a way to rename it | FILL-09 |
-| Consent checkbox wording and privacy page | `docs/design/reviews/public-pages.md`, PUB-UX-08 |
+| Terms and Conditions text: draft to be written and reviewed by the owner (checkbox itself decided in D-05) | `docs/design/reviews/public-pages.md`, PUB-UX-08 |
 | Real content: contact, address, photos, videos, coach profiles, prices | PRD section 9, design review "Needs owner" |

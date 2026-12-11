@@ -268,3 +268,267 @@ Rejected requests (422, 409, 502) created no rows. Total created: 6 pending appl
 - **Unsplash and external images** (no images exist in the config).
 - **Tests added:** none. This report documents failures that already exist in the repo, and I did not add tests under `tests/` in this pass.
 - **Accessibility audit** (axe, contrast): not run.
+
+---
+
+# Round 2: FAIL
+
+Date: 2026-12-11. Run by `qa-engineer` against commit `f1c8a2a` (fix round,
+merged to `main`), compared with `14f4138` (before the fix round). Saved by
+the observer because the QA agent could not write the report file.
+
+Reason for the verdict: fix-task item 16 is only partly done (PUB-QA-20,
+medium) and one test assertion was weakened (PUB-QA-26). No blocker or high
+defect is open.
+
+Process deviation: 16 POSTs were sent to `/api/public/register`, one over
+the cap of 15.
+
+## Commands run and results
+
+- Preflight: `bun run --bun scripts/qa-preflight.ts` printed `QA_PREFLIGHT_OK` (run once).
+- `bun run lint`: exit 1, `✖ 590 problems (21 errors, 569 warnings)`. All 21 errors are `react-hooks/set-state-in-effect` in admin, coach, parent, UI and hook files. None are in the public area. Public-area warnings: `src/components/public/AcademyLandingPage.tsx:103` (non-null assertion) and `src/lib/domain/registration.ts:57,60` (unused vars, present before the round).
+- `bunx tsc --noEmit`: exit 0, no output. `tsconfig.tsbuildinfo` restored.
+- `DATABASE_URL= TEST_DATABASE_URL= bun test tests/unit`: `96 pass`, `0 fail`, `Ran 96 tests across 7 files`.
+- `DATABASE_URL= TEST_DATABASE_URL= bun test tests/component`: `118 pass`, `4 fail`, `Ran 122 tests across 19 files`.
+- Integration, one file at a time (all exit 0, no `supabase.com` in output): `registration.test.ts` 25 pass; `registration-ip-trust.test.ts` 18 pass; `cms.test.ts` 13 pass; `public-input-validation.test.ts` 23 pass; `guardian-resolution.test.ts` 7 pass; `rate-limit-headers.test.ts` 24 pass; `stage-7b1-corrections.test.ts` 16 pass.
+- Not run: the whole `tests/integration` folder, `admin-coach-assignments.test.ts`, `admin-attendance.test.ts`.
+
+The 4 component failures are known and not counted. They come from the
+owner's "fix style" commit `7559dda`, not from the fix round:
+
+1. `admin-student-class-language.test.ts:54` expects "Dasbor"; the label is now "Ringkasan" in `AdminShell.tsx`.
+2. `dashboard-overview-language.test.ts:22` expects "Akademi" in `src/components/dashboard/DashboardOverview.tsx`; the string is gone.
+3. `public-language-consistency.test.ts:168` expects "Tervalidasi" in `AuthShell.tsx`; removed.
+4. `public-language-consistency.test.ts:184` expects no "Authenticated"; the match is the identifier `isAuthenticatedDashboard` (`AuthShell.tsx:103`).
+
+The fix report's `122 pass, 0 fail` for the component folder is not
+reproduced on this tree.
+
+## A. Round 1 defects
+
+| ID | Status | Evidence |
+|---|---|---|
+| PUB-QA-01 | VERIFIED | `GET /api/public/landing`: no id 422; `not-a-uuid` and `%27%3B%20DROP` 422 "ID akademi tidak valid."; unknown UUID 404; default id 200 |
+| PUB-QA-02 | VERIFIED | Register `academyId: xyz` 422; unknown UUID 404 `NOT_FOUND` "Akademi tidak ditemukan." |
+| PUB-QA-03 | VERIFIED | `abc-not-phone` 422 on field "Nomor telepon". `081234567890`, `6281234567890`, `+6281234567890`, `0812-3456-7890` all 201 |
+| PUB-QA-04 | VERIFIED | 422 `detail` is Indonesian. English strings remain at `src/lib/db/pg-errors.ts:90,98` but `publicErrorResponse` overwrites them (`src/lib/domain/public-http.ts:52-53`) |
+| PUB-QA-05 | VERIFIED | `GET /this-path-does-not-exist` 404, `<h1>Halaman tidak ditemukan</h1>`, `lang="id"`. Browser render not covered |
+| PUB-QA-06 | DEFERRED | "1-2 hari kerja", "Pelatih Berpengalaman", "Match Preparation" absent from `src/`. Hero copy is owner content |
+| PUB-QA-07 | DEFERRED | Fallback now uses config (`landing/route.ts:50-55`). "ADVANCE" kept (owner decision) |
+| PUB-QA-08 | VERIFIED | No `chatglm` in `src/`. `GET /icon.svg` 200 `image/svg+xml` |
+| PUB-QA-09 | DEFERRED | "Not in this round". `PhotoPlaceholder` still uses raw `<img>` (`PublicSiteChrome.tsx:294`) |
+| PUB-QA-10 | DEFERRED | "Not in this round". `Cache-Control: no-store` on `/domain` |
+| PUB-QA-11 | VERIFIED (header) | Dev CSP has `style-src-attr 'unsafe-inline'`. Browser check not covered |
+| PUB-QA-12 | VERIFIED | Dev `script-src` includes `'unsafe-eval'` |
+| PUB-QA-13 | VERIFIED | Dev response has no `Strict-Transport-Security`; `buildSecurityHeaders` adds it only when `isProduction` |
+| PUB-QA-14 | DEFERRED | "Not in this round". `application/route.ts` still has no limiter |
+| PUB-QA-15 | DEFERRED | "Not in this round". Register key still optional |
+| PUB-QA-16 | VERIFIED (code) | `PublicRegistrationForm.tsx:146-153, 235`: key regenerated when the body fingerprint changes. Not exercised with a live 409 |
+| PUB-QA-17 | VERIFIED | 40 KB (Content-Length and chunked) 413; `text/plain` and no content-type 415 |
+| PUB-QA-18 | VERIFIED for the 3 named tests | Folder still has the 4 known failures above |
+| PUB-QA-19 | tsc VERIFIED; lint DEFERRED | tsc exit 0. The 21 lint errors are in admin, coach and parent files (passes 2 to 4) |
+
+## B. Fix-task items 1-30
+
+| # | Result | Evidence |
+|---|---|---|
+| 1 | PASS | Landing: missing 422, malformed 422, unknown 404, default 200 |
+| 2 | PASS | Register: malformed 422, unknown 404 (was 502 and 409) |
+| 3 | PASS | Accepted: `081234567890`, `6281234567890`, `+6281234567890`, `0812-3456-7890`. Rejected 422: `abc-not-phone`, `12345`, `0712345678`, `08123`. Rule at `public-validation.ts:28-30` |
+| 4 | PASS | All sampled messages Indonesian. `code` unchanged except unknown academy (CONFLICT to NOT_FOUND, intended by item 2) |
+| 5 | PASS | 413 and 415 as specified, `VALIDATION_FAILED` code |
+| 6 | PASS | Application: missing 422, malformed 422, unknown 404, known 200 with minimal view |
+| 7 | PASS | `PublicRegistrationForm.tsx:146-153`: new key only when the body fingerprint changes |
+| 8 | PASS | `PublicRegistrationForm.tsx:415-444`; `aria-describedby` ids exist; `role="alert"` at line 560 |
+| 9 | PASS | Step titles `<h2>` (line 370). Client uses the server helpers (`:187-188`) |
+| 10 | PASS (static) | `h-11` on inputs and buttons. No `<Link>` wraps a `<Button>`. Tap size not measured |
+| 11 | PASS | `PublicSiteChrome.tsx:89-93` Daftar has no hidden class. "Cek Status" in nav and mobile menu |
+| 12 | PASS (code) | `AuthShell.tsx:39-41, 79-92`: view from URL, `router.push`. `sessionStorage` only. `/?view=status&ref=` and `/domain?view=status&ref=` both 200 |
+| 13 | PASS | Salin, Cek Status Pendaftaran, "Akademi akan meninjau pendaftaran ini." No "hari kerja" |
+| 14 | PASS | `PublicApplicationStatus.tsx:237-240` "Masuk sebagai wali" when approved. WhatsApp only if configured |
+| 15 | PASS (code plus HTML) | Served HTML of `/`, `/domain`, `/coaches`, register and status views has none of the forbidden strings |
+| 16 | **FAIL (partial)** | `/coaches` itself is correct, but the register, status and 404 views still link to it. See PUB-QA-20 |
+| 17 | PASS | `PublicApplicationStatus.tsx:154, 252` guarded by `hasContact` |
+| 18 | PASS | `landing/route.ts:50-61` takes every string from config |
+| 19 | PASS (code) | `AcademyLandingPage.tsx:146-156`, `CoachesPage.tsx:103-113`: `role="status"`, "Coba lagi" |
+| 20 | PASS | `AuthShell.tsx:286-310` uses `PublicNavbar`/`PublicFooter` |
+| 21 | PASS | `#08251a` on `#c8e600` = 11.45:1 (computed); hover 13.21:1 |
+| 22 | PASS | `formatDateTime` (Asia/Jakarta). "Pelajari" links to `#programs` |
+| 23 | PASS | `src/app/not-found.tsx`: Indonesian, public chrome, no `style=`, HTTP 404 |
+| 24 | PASS | No chatglm, no keywords, local icon, `<html lang="id">` |
+| 25 | PASS | Builder with `isProduction: true`: no `'unsafe-eval'`, HSTS present. Dev: `'unsafe-eval'` present, no HSTS |
+| 26 | PASS | No duplicate header names in the dev response. `next.config.ts:12-27` covers only the paths the proxy excludes |
+| 27 | PASS | File absent, no import, no Unsplash helper |
+| 28 | PASS for the 3 named tests | Component folder still has the 4 known failures |
+| 29 | PASS | tsc exit 0 |
+| 30 | PASS for the public area | `AdminShell.tsx` (touched by the merge's coach work) keeps its 10 older errors |
+
+## C. Regression checks
+
+**C.1 Changed existing tests.**
+- `tests/component/layout-language.test.ts`: the `authors` check went from `toContain("Futsal Academy")` to `toContain("authors:")`. **Weakened** (PUB-QA-26). The removed keyword, chatglm and title checks are intended.
+- `tests/component/public-pages.test.ts`: changes follow intended copy and content changes (items 16, 22).
+- `tests/component/public-language-consistency.test.ts`: changes follow intended copy changes; the two flipped checks were stale expectations.
+- Fixture phones in five files: `"+62 1"` became `"08000000001"` because the old value fails the new rule. Assertions unchanged.
+
+**C.2 New tests.** `tests/component/public-fix-round.test.ts` (18 tests) checks only that strings exist in source files. These would still pass with the feature broken: draft restore, Daftar visibility, CTA colours, URL-driven views, and the 404 page (strings, not status). Real-behaviour tests: `tests/integration/api/public-input-validation.test.ts` (23), `tests/unit/public-validation.test.ts`, `tests/unit/public-security-headers.test.ts` (9).
+
+**C.3 Registration end to end.** Valid submission 201 (`3f778f8b-69e9-4007-bed5-09df7b3554bf`, `replayed:false`). Same key and body: 200, `replayed:true`, same id. Status lookup 200, `status:"pending"`. Same as round 1.
+
+**C.4 Phone canonical form.** No. `normalizeIndonesianPhone` only strips spaces and dashes, so one number can be stored as `081…`, `628…` or `+628…` (PUB-QA-23). No admin-side phone validation was found, so there is no divergence between forms. Stored values were inferred from code, not queried.
+
+**C.5 Scope.** `registration.ts`: the public input change is in scope; the `approveRegistration` hunks (`:494-528`) are the known id-validation and coach-assignment additions. Other changes outside the fix-task scope, all known additions of the same merge: `src/lib/api/handler.ts:72-83` (auth check now runs before the academy-id check on every API route, so an unauthenticated request with no academy gets 401 instead of 422), `netlify.toml` deleted, admin/coach/parent routes and `AdminShell.tsx`, `src/lib/validation/ids.ts`, `src/lib/domain/coach-assignments.ts`, and a zero-byte `scratchpad-check.test.ts` at the root (PUB-QA-27).
+
+## New defects (PUB-QA-20 onward)
+
+### PUB-QA-20: empty coaches and contact links in the register, status and 404 views
+- Severity: medium (fix-task item 16, partly failed)
+- Steps: `curl http://localhost:3001/domain?view=register` (also `view=status&ref=…`, and any unknown path)
+- Expected: no "Pelatih" link to `/coaches` while the coach list is empty; no "Kontak" link while there is no contact channel
+- Actual: `href="/coaches"` appears twice (nav and footer) on register, status and 404. `href="/#contact"` appears on register and status
+- Suspected location: `src/components/auth/AuthShell.tsx:289,310` and `src/app/not-found.tsx:10,23` render `PublicNavbar`/`PublicFooter` without `hidden`
+
+### PUB-QA-21: footer shows the database academy name on `/`
+- Severity: medium (data; needs owner)
+- Steps: open `/`; or `curl "http://localhost:3001/api/public/landing?academyId=00000000-0000-0000-0000-000000000001"`
+- Expected: no "Futsal Academy" visible to a visitor
+- Actual: response has `"academyName":"Futsal Academy Default"`; the footer renders "© … Futsal Academy Default. Hak cipta dilindungi."
+- Suspected location: `AcademyLandingPage.tsx:111,490`, `PublicSiteChrome.tsx:253`. Cause is the seeded database row (FILL-09)
+
+### PUB-QA-22: `/coaches` ignores `?academyId=` and hardcodes the default id
+- Severity: low
+- Suspected location: `CoachesPage.tsx:60-61`
+
+### PUB-QA-23: one phone number has three stored forms
+- Severity: low
+- Steps: register with `081234567890`, `6281234567890`, `+6281234567890`
+- Expected: one canonical stored form so duplicates compare equal
+- Suspected location: `public-validation.ts:29-30`, `register/route.ts:112`
+
+### PUB-QA-24: unconfirmed promise on the approved status
+- Severity: low (owner content)
+- Actual: "Akun siswa dan login wali telah dibuat. Anda akan menerima petunjuk login sebentar lagi." (`PublicApplicationStatus.tsx:233-234`). Same kind of promise as the removed "1-2 hari kerja"
+
+### PUB-QA-25: success screen persists after leaving it
+- Severity: low (static trace, not run in a browser)
+- Steps: submit a registration, then click "Daftar" in the header
+- Expected: a blank form
+- Actual: `PublicRegistrationForm.tsx:139` starts at step "success" from `sessionStorage`; it is cleared only by `leaveSuccess` (`:157-158`), so the old reference shows again
+
+### PUB-QA-26: weakened `authors` assertion
+- Severity: low (blocks the verdict: no test may be weakened)
+- Suspected location: `tests/component/layout-language.test.ts:50` asserts only `toContain("authors:")`
+
+### PUB-QA-27: stray zero-byte file at the repository root
+- Severity: low
+- Location: `scratchpad-check.test.ts`, added in `f1c8a2a`
+
+### PUB-QA-28: fix report claims not reproduced
+- Severity: low (report accuracy)
+- `122 pass, 0 fail` for the component folder is now 118 pass, 4 fail. "All 21 lint errors are in untouched files": `AdminShell.tsx` is in the merge diff and holds 10 of them; they predate the round
+
+## Test data created
+
+Four pending registration rows in the dev database, academy `00000000-0000-0000-0000-000000000001`, child QA-Anak R2, parent QA-Orang Tua R2, `childDateOfBirth` 2015-01-01. Not cleaned up.
+
+| applicationId | Phone | Email |
+|---|---|---|
+| `3f778f8b-69e9-4007-bed5-09df7b3554bf` | `081234567890` | `qa+r2main@example.com` |
+| `f5b66d60-e358-47c9-b955-d8033775b0d7` | `6281234567890` | `qa+r2p2@example.com` |
+| `f9b0a75b-89fd-4e1b-ae9e-0f9ca87abbe4` | `+6281234567890` | `qa+r2p3@example.com` |
+| `5bbf0c21-057b-4557-aa2f-39a842c6b706` | `0812-3456-7890` | `qa+r2p4@example.com` |
+
+Rejected requests created no rows. No tests were added.
+
+## Not covered and why
+
+- Browser rendering: 360 px overflow, tap sizes, console CSP errors, focus behaviour, client-rendered empty and error states, `sessionStorage` restore after refresh. No browser available.
+- Production build: `next build` not run. Production CSP checked through the builder function only.
+- Whole `tests/integration` folder, `admin-attendance` (3 known 403s), `admin-coach-assignments`.
+- Live database contents: stored phone forms inferred from code.
+- Admin approval flow.
+- Owner-content items (hero copy, ADVANCE, academy name): deferred, not judged.
+
+---
+
+# Round 3: PASS
+
+Date: 2026-12-11. Run by `qa-engineer` against the uncommitted fix round 2
+on branch `qa-loop/public-pages-round2`. Saved by the observer because the
+QA agent could not write the report file.
+
+Verdict basis: no blocker or high defect is open, no test assertion was
+weakened, items 1 and 4 pass, and the five new findings are all low. No
+browser was available, so rendering, the client-side reveal of nav links,
+and `sessionStorage` behaviour after a refresh are not covered.
+
+## Commands run and results
+
+- Preflight: `bun run --bun scripts/qa-preflight.ts` ran once, `QA_PREFLIGHT_OK`.
+- `DATABASE_URL= TEST_DATABASE_URL= bun test tests/unit`: `123 pass`, `0 fail`, `Ran 123 tests across 10 files`.
+- `DATABASE_URL= TEST_DATABASE_URL= bun test tests/component`: `118 pass`, `4 fail`, `Ran 122 tests across 19 files`. The four are the known ones and no other: `admin-student-class-language.test.ts:54`, `dashboard-overview-language.test.ts:22`, `public-language-consistency.test.ts:168` and `:184`.
+- `bunx tsc --noEmit`: exit 0, no output.
+- `bunx eslint` on the 16 changed and new files: `✖ 1 problem (0 errors, 1 warning)`; the warning is `AcademyLandingPage.tsx:104` (non-null assertion, older).
+- `bun run lint`: `✖ 590 problems (21 errors, 569 warnings)`. All 21 are `set-state-in-effect` in `AdminShell.tsx`, `CoachPortal.tsx`, `ChildPlans.tsx`, `ui/carousel.tsx`, `hooks/use-mobile.ts`. None in this round's diff.
+- Integration, one file per run, no `supabase.com` in output: `registration.test.ts` 25 pass; `registration-ip-trust.test.ts` 18 pass; `cms.test.ts` 13 pass; `public-input-validation.test.ts` 23 pass; `guardian-resolution.test.ts` 7 pass; `rate-limit-headers.test.ts` 24 pass; `stage-7b1-corrections.test.ts` 16 pass.
+- Production build: `NODE_ENV=production bun run build`, exit 0, `✓ Compiled successfully in 8.5s`. `next start` was not run.
+
+## A. Fix round 2 items 1-6
+
+| Item | Result | Evidence |
+|---|---|---|
+| 1 (PUB-QA-20) empty-section links hidden in all public views | PASS (served HTML and code); client-side reveal after load not covered | `href="/coaches"`, `href="/#contact"`, `href="/#schedule"`: 0 on register, status, 404 and `/`. Rule in `src/components/public/public-nav.ts:44-61` matches the landing page's earlier conditions. `hiddenNavFor` (`:68-75`) hides all three until the landing response for that academy arrives; `use-public-nav-hidden.ts:24-28` keeps them hidden on failure. `useSearchParams` users are under Suspense (`src/app/domain/page.tsx:9`, `src/app/page.tsx:6`, `src/app/coaches/page.tsx:7`) |
+| 2 (PUB-QA-22) `/coaches` uses the URL academy, one shared constant | PASS, with PUB-QA-31 | The default id literal appears once in `src/`: `src/lib/domain/public-academy.ts:5`. `/coaches?academyId=<default>` 200; `?academyId=not-a-uuid` 200, no crash. `hrefWithAcademy` (`:17-24`) uses `encodeURIComponent` on a relative base; script and `javascript:` payloads came back encoded |
+| 3 (PUB-QA-25) success screen does not return | PASS for header "Daftar", landing CTA and typed URL; browser Back is PUB-QA-29; browser behaviour not covered | `registration-return.ts:28-31`; `PublicRegistrationForm.tsx:49-51, 270-276`. Marker with no record or a malformed record shows the form. No `localStorage` use in `src/`. The marker cannot fake a success screen: the record comes from the visitor's own `sessionStorage` |
+| 4 (PUB-QA-26) `authors` assertion restored | PASS | `tests/component/layout-language.test.ts:50` asserts `authors: [{ name: "ActiveKids Academy" }]`, matching `src/app/layout.tsx:20` |
+| 5 (PUB-QA-27) stray file deleted | PASS | `scratchpad-check.test.ts` is gone |
+| 6 real tests | PASS, with PUB-QA-32 | Three new unit files (27 tests) call the functions with data. `public-fix-round.test.ts` unchanged. The hook and its wiring into pages have no test |
+
+## B. Regression checks
+
+- **Changed existing tests:** one line, `layout-language.test.ts:50`, made stricter. Nothing weakened or removed.
+- **Scope:** every changed file is in the public area or `tests/`. `src/app/api/public/landing/route.ts` only swaps a local constant for the shared one; live checks unchanged (no id 422, malformed 422, unknown 404, default 200).
+- **Registration end to end:** 201 (`af740db6-f491-4ca1-8484-2670e99a0472`, `replayed:false`); same key 200 `replayed:true`; status lookup 200 `pending`.
+- **Forbidden visitor strings:** 0 hits in the served HTML of `/`, `/domain`, `/coaches`, register and status, and 0 in `src/components/public/`. "Futsal Academy Default" still comes from the landing API (PUB-QA-21, deferred).
+- **Security headers (dev):** CSP with nonce and `style-src-attr 'unsafe-inline'`, no HSTS, no duplicate header names on `/`, `/coaches`, `/domain?view=register`.
+
+## New defects (PUB-QA-29 onward)
+
+### PUB-QA-29: Back to the marked success URL shows the old reference
+- Severity: low (static trace)
+- Steps: submit a registration, click "Cek Status" in the header, press browser Back
+- Expected: a blank form (fix-task-round2 item 3: "any navigation")
+- Actual: the URL still has `terkirim=1` and the record is still stored, so the success screen returns. The reference shown is the visitor's own
+- Suspected location: `src/components/public/registration-return.ts:28`, `PublicRegistrationForm.tsx:49-51`
+
+### PUB-QA-30: logo and register "Kembali" drop the academy
+- Severity: low
+- Steps: open `/domain?view=register&academyId=<another id>`
+- Actual: the logo links to `/#top` and "Kembali" calls `router.push("/")`, so the visitor lands on the default academy
+- Suspected location: `PublicSiteChrome.tsx:41,186`; `AuthShell.tsx` `onBack`
+
+### PUB-QA-31: malformed `academyId` is passed through unchecked
+- Severity: low
+- Steps: `/coaches?academyId=not-a-uuid`
+- Actual: 200, no crash; the raw value (encoded) is used for the landing fetch (422, load-failed state) and written into every nav and footer link. No fallback to the default
+- Suspected location: `src/lib/domain/public-academy.ts:8-11`
+
+### PUB-QA-32: a test that passes with the feature broken
+- Severity: low (test quality)
+- `tests/unit/registration-return.test.ts:22-26` compares two results of the same call; it would pass if both were `null`. It should assert the record itself
+
+### PUB-QA-33: coaches nav rule counts config profiles the page does not render
+- Severity: low (latent)
+- `computeHiddenNav` (`public-nav.ts:49`) counts `config.coaches.profiles`; `CoachesPage.tsx:84` renders only CMS coaches. Config profiles are `[]` today. If they are filled later, the "Pelatih" link could lead to an empty page
+
+## Test data created
+
+One pending registration in the dev database: `af740db6-f491-4ca1-8484-2670e99a0472`, parent QA-Orang Tua R3, child QA-Anak R3, phone `081200000301`, email `qa+r3one@example.com`. Not cleaned up.
+
+## Not covered and why
+
+- Browser rendering: 360 px overflow, tap sizes, focus, console CSP errors, client-side reveal of nav links, empty and error states, success screen after refresh, the Back behaviour in PUB-QA-29. No browser available.
+- `next start` (production runtime): only the build was run.
+- `usePublicNavHidden` and its wiring into pages: code reading only.
+- Whole `tests/integration` folder, `admin-attendance`, `admin-coach-assignments`.
