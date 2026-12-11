@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Menu, Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { publicSiteConfig } from "@/config/public-site";
+import { hrefWithAcademy } from "@/lib/domain/public-academy";
 
 export type PublicNavId = "home" | "programs" | "schedule" | "about" | "coaches" | "contact" | "status";
 
@@ -22,9 +23,12 @@ export function PublicNavbar({
   activePage,
   onLoginClick,
   hidden = [],
+  academyId,
 }: {
   activePage: "home" | "coaches";
   onLoginClick?: () => void;
+  /** Keeps the academy of the URL on every link. The default academy adds nothing. */
+  academyId?: string;
   /** Nav items to leave out, for example when their section has no content. */
   hidden?: PublicNavId[];
 }) {
@@ -59,7 +63,7 @@ export function PublicNavbar({
             return (
               <Link
                 key={item.id}
-                href={item.href}
+                href={hrefWithAcademy(item.href, academyId)}
                 aria-current={active ? "page" : undefined}
                 className={`text-xs font-medium transition-colors hover:text-[#c8e600] ${active ? "text-[#c8e600]" : "text-white/85"}`}
               >
@@ -87,7 +91,7 @@ export function PublicNavbar({
             </Link>
           )}
           <Link
-            href="/domain?view=register"
+            href={hrefWithAcademy("/domain?view=register", academyId)}
             className="inline-flex h-11 items-center rounded-md bg-[#c8e600] px-4 text-sm font-bold text-[#08251a] transition-colors hover:bg-[#d9f528]"
           >
             Daftar
@@ -113,7 +117,7 @@ export function PublicNavbar({
               return (
                 <Link
                   key={item.id}
-                  href={item.href}
+                  href={hrefWithAcademy(item.href, academyId)}
                   aria-current={active ? "page" : undefined}
                   onClick={() => setMenuOpen(false)}
                   className={`flex min-h-11 items-center rounded-md px-3 py-2.5 text-sm font-medium ${active ? "bg-white/10 text-[#c8e600]" : "text-white/85 hover:bg-white/5"}`}
@@ -152,8 +156,10 @@ export function PublicFooter({
   academyName = publicSiteConfig.academyName,
   contact = publicSiteConfig.contact,
   hidden = [],
+  academyId,
 }: {
   academyName?: string;
+  academyId?: string;
   contact?: { email?: string; phone?: string; whatsapp?: string };
   /** Footer links to leave out, for example when their section has no content. */
   hidden?: PublicNavId[];
@@ -206,7 +212,7 @@ export function PublicFooter({
             {visibleLinks.map((item) => (
               <Link
                 key={item.label}
-                href={item.href}
+                href={hrefWithAcademy(item.href, academyId)}
                 className="inline-flex min-h-11 items-center text-sm text-white/70 transition-colors hover:text-white"
               >
                 {item.label}

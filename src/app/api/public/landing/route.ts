@@ -19,8 +19,7 @@ import { getPublishedLandingPage } from "@/lib/domain/cms";
 import { getDb } from "@/lib/db";
 import { publicSiteConfig } from "@/config/public-site";
 import { isUuidShape } from "@/lib/domain/public-validation";
-
-const DEFAULT_ACADEMY_ID = "00000000-0000-0000-0000-000000000001";
+import { DEFAULT_PUBLIC_ACADEMY_ID } from "@/lib/domain/public-academy";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const academyId = request.nextUrl.searchParams.get("academyId")?.trim() ?? "";
@@ -44,7 +43,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   } catch (err) {
     // Safe error mapping — never leaks DB/stack details.
     const isNotFound = err instanceof Error && "code" in err && (err as { code: string }).code === "NOT_FOUND";
-    if (isNotFound && academyId === DEFAULT_ACADEMY_ID) {
+    if (isNotFound && academyId === DEFAULT_PUBLIC_ACADEMY_ID) {
       const response = NextResponse.json({
         academyId,
         academyName: publicSiteConfig.academyName,

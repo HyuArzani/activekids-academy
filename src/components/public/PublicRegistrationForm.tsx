@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useSyncExternalStore } from "react";
+import { useEffect, useState, useRef, useSyncExternalStore } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,6 +26,10 @@ import {
   normalizeIndonesianPhone,
   PHONE_RULE_MESSAGE,
 } from "@/lib/domain/public-validation";
+import {
+  resolveRegistrationReturn,
+  type RegistrationSuccessRecord,
+} from "@/components/public/registration-return";
 
 // ============================================================================
 // Types
@@ -80,6 +84,10 @@ interface PublicRegistrationFormProps {
   onBack: () => void;
   /** Opens the status view with this reference filled in. */
   onCheckStatus: (applicationId: string) => void;
+  /** True when the URL carries the sent marker (`terkirim=1`), set after a submit. */
+  terkirim?: boolean;
+  /** Called after a successful submit, so the caller can add the sent marker to the URL. */
+  onSubmitted?: () => void;
 }
 
 // Typed data and the success reference are kept in sessionStorage so a refresh
@@ -87,11 +95,7 @@ interface PublicRegistrationFormProps {
 const DRAFT_KEY = "ak-pendaftaran-draft";
 const SUCCESS_KEY = "ak-pendaftaran-terkirim";
 
-interface SuccessRecord {
-  applicationId: string;
-  parentFirstName: string;
-  childFullName: string;
-}
+type SuccessRecord = RegistrationSuccessRecord;
 
 function readStoredJson<T>(key: string): T | null {
   try {
@@ -119,10 +123,23 @@ export function PublicRegistrationForm(props: PublicRegistrationFormProps) {
   // False during SSR and hydration, true afterwards. The inner flow remounts
   // once on the client, so restored data never causes a hydration mismatch.
   const isClient = useSyncExternalStore(subscribeNothing, returnTrue, returnFalse);
+  // The success screen shows only after a submit in this session (the URL
+  // marker) and only with a stored record. In every other case the stored
+  // record is cleared, so the register view starts blank.
+  const returned = isClient
+    ? resolveRegistrationReturn({
+        terkirim: props.terkirim ?? false,
+        stored: readStoredJson<unknown>(SUCCESS_KEY),
+      })
+    : null;
+  const showsSaved = Boolean(returned?.success);
+  useEffect(() => {
+    if (isClient && !showsSaved) writeStoredJson(SUCCESS_KEY, null);
+  }, [isClient, showsSaved]);
   const restored = isClient
     ? {
         data: readStoredJson<RegistrationFormData>(DRAFT_KEY),
-        success: readStoredJson<SuccessRecord>(SUCCESS_KEY),
+        success: returned?.success ?? null,
       }
     : null;
   return <RegistrationFlow key={isClient ? "client" : "server"} {...props} restored={restored} />;
@@ -132,6 +149,7 @@ function RegistrationFlow({
   academyId,
   onBack,
   onCheckStatus,
+  onSubmitted,
   restored,
 }: PublicRegistrationFormProps & {
   restored: { data: RegistrationFormData | null; success: SuccessRecord | null } | null;
@@ -253,6 +271,7 @@ function RegistrationFlow({
         writeStoredJson(SUCCESS_KEY, record);
         setSuccess(record);
         setStep("success");
+        onSubmitted?.();
         return;
       }
 

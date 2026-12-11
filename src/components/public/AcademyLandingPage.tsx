@@ -18,8 +18,9 @@ import {
   PublicNavbar,
   SectionEyebrow,
   VideoPreview,
-  type PublicNavId,
 } from "@/components/public/PublicSiteChrome";
+import { computeHiddenNav } from "@/components/public/public-nav";
+import { DEFAULT_PUBLIC_ACADEMY_ID } from "@/lib/domain/public-academy";
 
 interface LandingContent {
   hero?: { title?: string; subtitle?: string; ctaText?: string };
@@ -55,7 +56,7 @@ const highlightIcons = {
 const PRIMARY_CTA = "h-11 bg-[#c8e600] font-bold text-[#08251a] hover:bg-[#d9f528]";
 
 export function AcademyLandingPage({
-  academyId = "00000000-0000-0000-0000-000000000001",
+  academyId = DEFAULT_PUBLIC_ACADEMY_ID,
   onLoginClick,
   onRegisterClick,
   onCheckStatusClick,
@@ -126,19 +127,16 @@ export function AcademyLandingPage({
   const hasCoaches = publicSiteConfig.coaches.profiles.length > 0 || cmsCoaches.length > 0;
   const hasSchedule = (content?.schedules?.length ?? 0) > 0;
   const contact = content?.contact ?? publicSiteConfig.contact;
-  const hasContact = Boolean(
-    contact.phone || contact.email || contact.whatsapp ||
-      Object.values(publicSiteConfig.socialLinks).some(Boolean),
-  );
-  const hiddenNav: PublicNavId[] = [
-    ...(hasCoaches ? [] : (["coaches"] as PublicNavId[])),
-    ...(hasSchedule ? [] : (["schedule"] as PublicNavId[])),
-    ...(hasContact ? [] : (["contact"] as PublicNavId[])),
-  ];
+  const hiddenNav = computeHiddenNav(page, publicSiteConfig);
 
   return (
     <div className="min-h-screen bg-[#08251a] text-[#f5f5ef]">
-      <PublicNavbar activePage="home" onLoginClick={onLoginClick} hidden={hiddenNav} />
+      <PublicNavbar
+        activePage="home"
+        onLoginClick={onLoginClick}
+        hidden={hiddenNav}
+        academyId={academyId}
+      />
 
       <main>
         {loadFailed && (
@@ -487,7 +485,7 @@ export function AcademyLandingPage({
       </main>
 
       <div id="contact" className="scroll-mt-20">
-        <PublicFooter academyName={academyName} contact={contact} hidden={hiddenNav} />
+        <PublicFooter academyName={academyName} contact={contact} hidden={hiddenNav} academyId={academyId} />
       </div>
     </div>
   );
