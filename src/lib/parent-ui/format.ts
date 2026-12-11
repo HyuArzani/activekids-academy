@@ -4,6 +4,14 @@
  * Pure functions safe for client use.
  */
 
+/** Shown for any enum value this file does not know. Raw values never reach parents. */
+export const UNKNOWN_LABEL = "Tidak diketahui";
+
+/**
+ * Date-only values (YYYY-MM-DD, for example semester or training dates).
+ * For a full timestamp (purchase or publication time) use formatDateTime(x).date,
+ * which formats in Asia/Jakarta.
+ */
 /** Format an ISO date string (YYYY-MM-DD) as a readable Indonesian date. */
 export function formatDate(iso: string | null): string {
   if (!iso) return "—";
@@ -71,7 +79,7 @@ export function moveTypeLabel(moveType: string): { label: string; variant: "defa
     case "initial_assignment":
       return { label: "Penetapan Awal", variant: "default" };
     default:
-      return { label: moveType, variant: "outline" };
+      return { label: UNKNOWN_LABEL, variant: "outline" };
   }
 }
 
@@ -87,7 +95,7 @@ export function attendanceLabel(status: string): { label: string; variant: "defa
     case "late":
       return { label: "Terlambat", variant: "secondary" };
     default:
-      return { label: status, variant: "outline" };
+      return { label: UNKNOWN_LABEL, variant: "outline" };
   }
 }
 
@@ -105,7 +113,7 @@ export function entitlementStatusLabel(status: string): string {
     case "cancelled":
       return "Dibatalkan";
     default:
-      return status;
+      return UNKNOWN_LABEL;
   }
 }
 
@@ -134,4 +142,41 @@ export function extractYouTubeId(url: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Map a package status to a label. */
+export function packageStatusLabel(status: string): string {
+  switch (status) {
+    case "active":
+      return "Aktif";
+    case "completed":
+      return "Selesai";
+    case "cancelled":
+      return "Dibatalkan";
+    default:
+      return UNKNOWN_LABEL;
+  }
+}
+
+/**
+ * A session's weekday, date and start time in Asia/Jakarta, for example
+ * "Rabu, 16 Juni 2027 pukul 15.00 WIB". Returns null for a missing or invalid value.
+ */
+export function formatSessionWhen(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  const day = new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(d);
+  const time = new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  }).format(d);
+  return `${day} pukul ${time} WIB`;
 }

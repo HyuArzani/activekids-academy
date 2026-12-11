@@ -241,9 +241,9 @@ test("Retry skip with same key + same body → replay (no duplicate event)", asy
   expect((records.rows[0] as { c: number }).c).toBe(1);
 });
 
-// === Skip allowance exhausted → 409 skip_allowance_exceeded =============
+// === No skip limit (owner decision D-06) =================================
 
-test("Skip allowance exhausted returns 409 with detail='skip_allowance_exceeded'", async () => {
+test("D-06: a second skip in the same package succeeds (no skip limit)", async () => {
   const { s, c } = await login(parentA.email, parentA.password);
   // First skip on entActiveId (allowance=1).
   const { POST: skipPOST } = await import("@/app/api/parent/children/[studentId]/entitlements/[entitlementId]/skip/route");
@@ -258,7 +258,8 @@ test("Skip allowance exhausted returns 409 with detail='skip_allowance_exceeded'
     await makeRequest(skipPath(entSecond), { method: "POST", ...auth(s, c, "key-allowance-2"), body: {} }),
     { params: Promise.resolve({ studentId: studentA1, entitlementId: entSecond }) },
   );
-  expect(res.status).toBe(409);
-  const json = (await res.json()) as { error: { code: string; detail?: string } };
-  expect(json.error.detail).toBe("skip_allowance_exceeded");
+  expect(res.status).toBe(200);
+  const json = (await res.json()) as { status: string; skipAllowanceUsed: number };
+  expect(json.status).toBe("skipped");
+  expect(json.skipAllowanceUsed).toBe(2);
 });

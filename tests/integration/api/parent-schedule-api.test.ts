@@ -353,7 +353,7 @@ test("Move to full occurrence returns 409 with detail='destination_full'", async
   expect(json.error.detail).toBe("destination_full");
 });
 
-test("Move limit exceeded returns 409 with detail='move_limit_exceeded'", async () => {
+test("D-06: a third move succeeds (no move limit)", async () => {
   const { s, c } = await login(parentA.email, parentA.password);
   const { POST } = await import("@/app/api/parent/children/[studentId]/entitlements/[entitlementId]/move/route");
   const ctx = { params: Promise.resolve({ studentId: studentA1, entitlementId: ent1Id }) };
@@ -361,23 +361,24 @@ test("Move limit exceeded returns 409 with detail='move_limit_exceeded'", async 
   await POST(await makeRequest(movePath(ent1Id), { method: "POST", ...auth(s, c), headers: { ...auth(s, c).headers, "idempotency-key": "key-m1-d" }, body: { destinationOccurrenceId: occ2Id, expectedCurrentOccurrenceId: occ1Id } }), ctx);
   // Move 2: occ2 → occ1.
   await POST(await makeRequest(movePath(ent1Id), { method: "POST", ...auth(s, c), headers: { ...auth(s, c).headers, "idempotency-key": "key-m2-d" }, body: { destinationOccurrenceId: occ1Id, expectedCurrentOccurrenceId: occ2Id } }), ctx);
-  // Move 3: occ1 → occ2 — exceeds limit.
+  // Move 3: occ1 → occ2. No limit now.
   const res = await POST(await makeRequest(movePath(ent1Id), { method: "POST", ...auth(s, c), headers: { ...auth(s, c).headers, "idempotency-key": "key-m3-d" }, body: { destinationOccurrenceId: occ2Id, expectedCurrentOccurrenceId: occ1Id } }), ctx);
-  expect(res.status).toBe(409);
-  const json = (await res.json()) as { error: { code: string; detail?: string } };
-  expect(json.error.detail).toBe("move_limit_exceeded");
+  expect(res.status).toBe(200);
+  const json = (await res.json()) as { moveCountUsed: number };
+  expect(json.moveCountUsed).toBe(3);
 });
 
-test("Skip allowance exceeded returns 409 with detail='skip_allowance_exceeded'", async () => {
+test("D-06: a second skip in the same package succeeds (no skip limit)", async () => {
   const { s, c } = await login(parentA.email, parentA.password);
   const { POST: skipPOST } = await import("@/app/api/parent/children/[studentId]/entitlements/[entitlementId]/skip/route");
   // First skip on entSkipId.
   await skipPOST(await makeRequest(skipPath(entSkipId), { method: "POST", ...auth(s, c), headers: { ...auth(s, c).headers, "idempotency-key": "key-sk-d1" }, body: {} }), { params: Promise.resolve({ studentId: studentA1, entitlementId: entSkipId }) });
   // Second skip on ent1Id (same package).
   const res = await skipPOST(await makeRequest(skipPath(ent1Id), { method: "POST", ...auth(s, c), headers: { ...auth(s, c).headers, "idempotency-key": "key-sk-d2" }, body: {} }), { params: Promise.resolve({ studentId: studentA1, entitlementId: ent1Id }) });
-  expect(res.status).toBe(409);
-  const json = (await res.json()) as { error: { code: string; detail?: string } };
-  expect(json.error.detail).toBe("skip_allowance_exceeded");
+  expect(res.status).toBe(200);
+  const json = (await res.json()) as { status: string; skipAllowanceUsed: number };
+  expect(json.status).toBe("skipped");
+  expect(json.skipAllowanceUsed).toBe(2);
 });
 
 test("Same key different payload returns 409 with detail='idempotency_key_reuse'", async () => {

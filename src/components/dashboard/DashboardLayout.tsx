@@ -37,7 +37,7 @@ export function DashboardLayout({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const renderNavigation = (mobile = false) => (
-    <nav aria-label={`${roleLabel} navigation`} className="space-y-5">
+    <nav aria-label={`Navigasi ${roleLabel}`} className="space-y-5">
       {navItems.map((item, index) => {
         const Icon = item.icon;
         const previousGroup = navItems[index - 1]?.group;
@@ -85,7 +85,7 @@ export function DashboardLayout({
         {mobile && (
           <button
             type="button"
-            aria-label="Close navigation"
+            aria-label="Tutup navigasi"
             onClick={() => setMobileNavOpen(false)}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
           >
@@ -135,7 +135,7 @@ export function DashboardLayout({
         <div className="fixed inset-0 z-50 lg:hidden">
           <button
             type="button"
-            aria-label="Close navigation"
+            aria-label="Tutup navigasi"
             onClick={() => setMobileNavOpen(false)}
             className="absolute inset-0 bg-[#04160f]/65 backdrop-blur-[2px]"
           />
@@ -143,7 +143,7 @@ export function DashboardLayout({
             id="dashboard-navigation"
             role="dialog"
             aria-modal="true"
-            aria-label={`${roleLabel} navigation`}
+            aria-label={`Navigasi ${roleLabel}`}
             className="relative h-full w-[min(19rem,86vw)] bg-[#08251a] shadow-2xl"
           >
             {sidebar(true)}
@@ -157,7 +157,7 @@ export function DashboardLayout({
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
-                aria-label="Open navigation"
+                aria-label="Buka navigasi"
                 aria-expanded={mobileNavOpen}
                 aria-controls="dashboard-navigation"
                 onClick={() => setMobileNavOpen(true)}

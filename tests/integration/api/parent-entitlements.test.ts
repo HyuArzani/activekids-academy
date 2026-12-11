@@ -270,7 +270,7 @@ test("Parent move to full occurrence (409): capacity exceeded", async () => {
   expect(json.error.code).toBe("CONFLICT");
 });
 
-test("Parent move limit exceeded (409): 2 moves already used", async () => {
+test("D-06: a third parent move succeeds (no move limit)", async () => {
   const { s, c } = await login(parentA.email, parentA.password);
   const { POST } = await import("@/app/api/parent/children/[studentId]/entitlements/[entitlementId]/move/route");
   const ctx = { params: Promise.resolve({ studentId: studentA1, entitlementId: ent1Id }) };
@@ -278,11 +278,11 @@ test("Parent move limit exceeded (409): 2 moves already used", async () => {
   await POST(await makeRequest(movePath(ent1Id), { method: "POST", ...auth(s, c, "key-m1"), body: { destinationOccurrenceId: occ2Id, expectedCurrentOccurrenceId: occ1Id } }), ctx);
   // Move 2: occ2 → occ1 (need a 3rd occurrence for this test — reuse occ1 as dest, occ2 as source).
   await POST(await makeRequest(movePath(ent1Id), { method: "POST", ...auth(s, c, "key-m2"), body: { destinationOccurrenceId: occ1Id, expectedCurrentOccurrenceId: occ2Id } }), ctx);
-  // Move 3: occ1 → occ2 again — should exceed limit (default 2).
+  // Move 3: occ1 → occ2 again. The old limit was 2; there is no limit now.
   const res = await POST(await makeRequest(movePath(ent1Id), { method: "POST", ...auth(s, c, "key-m3"), body: { destinationOccurrenceId: occ2Id, expectedCurrentOccurrenceId: occ1Id } }), ctx);
-  expect(res.status).toBe(409);
+  expect(res.status).toBe(200);
   const events = await db.query(`SELECT id FROM entitlement_events WHERE entitlement_id = $1 AND event_type = 'normal_moved';`, [ent1Id]);
-  expect(events.rows.length).toBe(2);
+  expect(events.rows.length).toBe(3);
 });
 
 test("Parent move unauthorized (403): admin role cannot use parent endpoint", async () => {
@@ -386,17 +386,17 @@ test("Parent skip replay (200): same key returns stored result", async () => {
   expect(events.rows.length).toBe(1);
 });
 
-test("Parent skip allowance exceeded (409): skip_allowance=1 already used", async () => {
+test("D-06: a second parent skip in the same package succeeds (no skip limit)", async () => {
   const { s, c } = await login(parentA.email, parentA.password);
   const { POST } = await import("@/app/api/parent/children/[studentId]/entitlements/[entitlementId]/skip/route");
   const ctx = { params: Promise.resolve({ studentId: studentA1, entitlementId: entSkipId }) };
-  // First skip on entSkipId (allowance=1).
+  // First skip on entSkipId.
   await POST(await makeRequest(skipPath(entSkipId), { method: "POST", ...auth(s, c, "key-skip-a"), body: {} }), ctx);
-  // Second skip on ent1Id (same package, allowance already consumed).
+  // Second skip on ent1Id (same package).
   const res = await POST(await makeRequest(skipPath(ent1Id), { method: "POST", ...auth(s, c, "key-skip-b"), body: {} }), { params: Promise.resolve({ studentId: studentA1, entitlementId: ent1Id }) });
-  expect(res.status).toBe(409);
+  expect(res.status).toBe(200);
   const skipCount = await db.query<{ c: number }>(`SELECT COUNT(*)::int AS c FROM session_entitlements WHERE student_package_id = $1 AND skip_used = TRUE;`, [pkgId]);
-  expect((skipCount.rows[0] as { c: number }).c).toBe(1);
+  expect((skipCount.rows[0] as { c: number }).c).toBe(2);
 });
 
 test("Parent skip wrong guardian (404)", async () => {

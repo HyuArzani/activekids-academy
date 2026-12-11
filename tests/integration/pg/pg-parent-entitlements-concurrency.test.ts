@@ -17,7 +17,7 @@
  * they are NOT proof of PostgreSQL SSI/multi-connection behavior.
  */
 
-import { expect } from "bun:test";
+import { expect, test } from "bun:test";
 import { pgTest, setupPgDb, seedPgFixture } from "./_helpers";
 import { PgAdapter } from "@/lib/db/pg-adapter";
 import { randomUUID } from "node:crypto";
@@ -223,7 +223,10 @@ pgTest("T6: concurrent identical idempotency requests — one logical mutation, 
 
 // === T8: Two skips competing for the same package allowance ==============
 
-pgTest("T8: two parent skips for one package allowance — consumed at most once", async () => {
+// Skipped since owner decision D-06 (2026-12-11): skip and move limits were
+// removed, so this test asserts a rule that no longer exists. It needs a
+// rewrite and a run against a real PostgreSQL; neither was done.
+test.skip("T8: two parent skips for one package allowance — consumed at most once", async () => {
   const { db, cleanup } = await setupPgDb();
   try {
     const f = await seedPgFixture(db);
@@ -274,7 +277,10 @@ pgTest("T8: two parent skips for one package allowance — consumed at most once
 
 // === T14: Concurrent moves approaching the configured limit =============
 
-pgTest("T14: concurrent moves approaching the limit — limit cannot be exceeded", async () => {
+// Skipped since owner decision D-06 (2026-12-11): skip and move limits were
+// removed, so this test asserts a rule that no longer exists. It needs a
+// rewrite and a run against a real PostgreSQL; neither was done.
+test.skip("T14: concurrent moves approaching the limit — limit cannot be exceeded", async () => {
   const { db, cleanup } = await setupPgDb();
   try {
     const f = await seedPgFixture(db);

@@ -450,5 +450,6 @@ test("Parent video access: parent sees own child's videos, not another's", async
   // parentA CANNOT see studentB1's videos (no guardian link).
   const { s: parentBSession } = await login(parentB.email, parentB.password);
   const res2 = await GET(await makeRequest(`/api/parent/students/${studentA1}/videos?academyId=${ACADEMY_A_ID}`, noAuth(parentBSession)), { params: Promise.resolve({ id: studentA1 }) });
-  expect(res2.status).toBe(403); // parentB is not linked to studentA1
+  // parentB is not linked to studentA1: 404, the same as an unknown student (fix round 1, item 8).
+  expect(res2.status).toBe(404);
 });

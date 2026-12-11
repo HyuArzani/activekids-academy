@@ -10,7 +10,6 @@ import { formatDate, extractYouTubeId } from "@/lib/parent-ui/format";
 interface VideoRow {
   id: string;
   studentId: string;
-  uploadedBy: string;
   title: string;
   youtubeUrl: string;
   videoId: string;

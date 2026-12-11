@@ -2,6 +2,19 @@
 
 import type { FetchState } from "@/lib/parent-ui/useContextFetch";
 
+/**
+ * True when a list response has no items. A response is an object with one
+ * or more array fields (for example `{ attendance: [] }`); it is empty when
+ * every array field is empty. A bare array is empty when its length is 0.
+ */
+export function isEmptyListResponse(data: unknown): boolean {
+  if (data === null || data === undefined) return true;
+  if (Array.isArray(data)) return data.length === 0;
+  if (typeof data !== "object") return false;
+  const lists = Object.values(data as Record<string, unknown>).filter(Array.isArray);
+  return lists.length > 0 && lists.every((list) => list.length === 0);
+}
+
 /** Shared loading/error/empty rendering helper. Returns null if handled. */
 export function FetchStateView({
   state,
@@ -34,7 +47,7 @@ export function FetchStateView({
             <button
               type="button"
               onClick={onRetry}
-              className="mt-2 inline-flex items-center gap-2 rounded-md border px-3 py-1 text-xs font-medium hover:bg-muted"
+              className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted"
             >
               Coba lagi
             </button>
@@ -44,8 +57,7 @@ export function FetchStateView({
     );
   }
   if (state.status === "success") {
-    const data = state.data as { length?: number } | null | undefined;
-    if (emptyMessage && (!data || (typeof data.length === "number" ? data.length === 0 : false))) {
+    if (emptyMessage && isEmptyListResponse(state.data)) {
       return (
         <div className="p-8 text-center text-sm text-muted-foreground">
           {emptyMessage}

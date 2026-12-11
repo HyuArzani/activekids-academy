@@ -6,7 +6,7 @@
  * - Missing CSRF → 403
  * - Stale assignment → 409 stale_assignment
  * - Destination full → 409 destination_full
- * - Move limit exceeded → 409 move_limit_exceeded
+ * - No move limit (owner decision D-06): a third move succeeds
  * - Past occurrence → 409 past_occurrence
  * - Idempotency key reuse → 409 idempotency_key_reuse
  * - Session expired → 401
@@ -206,9 +206,9 @@ test("Move to past occurrence returns 409 past_occurrence", async () => {
   expect(json.error.detail).toBe("past_occurrence");
 });
 
-// === Move: limit exceeded → 409 move_limit_exceeded ======================
+// === Move: no limit (owner decision D-06) =================================
 
-test("Move limit exceeded returns 409 move_limit_exceeded", async () => {
+test("D-06: a third move of the same session succeeds (no move limit)", async () => {
   const { s, c } = await login(parentA.email, parentA.password);
   const { POST } = await import("@/app/api/parent/children/[studentId]/entitlements/[entitlementId]/move/route");
   const ctx = { params: Promise.resolve({ studentId: studentA1, entitlementId: entActiveId }) };
@@ -216,11 +216,12 @@ test("Move limit exceeded returns 409 move_limit_exceeded", async () => {
   await POST(await makeRequest(movePath(entActiveId), { method: "POST", ...auth(s, c, "key-m1"), body: { destinationOccurrenceId: occ2Id, expectedCurrentOccurrenceId: occ1Id } }), ctx);
   // Move 2: occ2 → occ1.
   await POST(await makeRequest(movePath(entActiveId), { method: "POST", ...auth(s, c, "key-m2"), body: { destinationOccurrenceId: occ1Id, expectedCurrentOccurrenceId: occ2Id } }), ctx);
-  // Move 3: occ1 → occ2 — exceeds limit (default 2).
+  // Move 3: occ1 → occ2. The old limit was 2; there is no limit now.
   const res = await POST(await makeRequest(movePath(entActiveId), { method: "POST", ...auth(s, c, "key-m3"), body: { destinationOccurrenceId: occ2Id, expectedCurrentOccurrenceId: occ1Id } }), ctx);
-  expect(res.status).toBe(409);
-  const json = (await res.json()) as { error: { detail?: string } };
-  expect(json.error.detail).toBe("move_limit_exceeded");
+  expect(res.status).toBe(200);
+  const json = (await res.json()) as { moveCountUsed: number; assignedOccurrenceId: string };
+  expect(json.moveCountUsed).toBe(3);
+  expect(json.assignedOccurrenceId).toBe(occ2Id);
 });
 
 // === Move: session expired → 401 ========================================

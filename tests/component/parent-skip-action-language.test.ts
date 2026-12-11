@@ -9,6 +9,7 @@
  */
 
 import { test, expect } from "bun:test";
+import { PARENT_NETWORK_ERROR } from "../../src/lib/parent-ui/messages";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -18,7 +19,9 @@ const SRC = readFileSync(
 );
 
 test("SkipActionDialog: network error message is Indonesian", () => {
-  expect(SRC).toContain("Kesalahan jaringan — tidak dapat terhubung ke server. Coba lagi?");
+  // The dialog uses the shared constant (item 5, round 2). The text is checked on the constant.
+  expect(PARENT_NETWORK_ERROR).toBe("Kesalahan jaringan — tidak dapat terhubung ke server.");
+  expect(SRC).toContain("PARENT_NETWORK_ERROR");
   expect(SRC).not.toContain("Network error — could not reach the server");
 });
 

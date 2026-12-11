@@ -118,7 +118,7 @@ test("Parent lists child's videos via parent route (200)", async () => {
   // Admin creates a video for the student.
   const { POST } = await import("@/app/api/admin/students/[id]/videos/route");
   await POST(await makeRequest(`/api/admin/students/${studentId}/videos?academyId=${ACADEMY_A_ID}`, {
-    method: "POST", body: { youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: "For Parent" },
+    method: "POST", body: { youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: "For Parent", isPublished: true }, // parent list is published-only (fix round 1, item 4)
     ...auth(adminS, adminC),
   }), { params: Promise.resolve({ id: studentId }) });
 
@@ -132,7 +132,7 @@ test("Parent lists child's videos via parent route (200)", async () => {
   expect(json.videos[0]!.title).toBe("For Parent");
 });
 
-test("Parent cannot access another family's videos (403)", async () => {
+test("Parent cannot access another family's videos (404, fix round 1 item 8)", async () => {
   // Create a second student with a different parent.
   const otherStudent = randomUUID();
   const otherParent = await createTestUser(db, { email: "other-parent@example.com", password: "password123", role: "parent", academyId: ACADEMY_A_ID });
@@ -143,7 +143,8 @@ test("Parent cannot access another family's videos (403)", async () => {
   const { s: parentS } = await login(parentA.email, parentA.password);
   const { GET } = await import("@/app/api/parent/students/[id]/videos/route");
   const res = await GET(await makeRequest(`/api/parent/students/${otherStudent}/videos?academyId=${ACADEMY_A_ID}`, { cookies: { [sessionCookieName()]: parentS } }), { params: Promise.resolve({ id: otherStudent }) });
-  expect(res.status).toBe(403);
+  // Fix round 1, item 8: not-my-child is 404, the same as an unknown id (was 403).
+  expect(res.status).toBe(404);
 });
 
 test("Parent cannot create video (403)", async () => {

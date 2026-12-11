@@ -16,7 +16,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { CSRF_HEADER } from "@/lib/auth/csrf-constants";
-import { formatDateTime, moveTypeLabel } from "@/lib/parent-ui/format";
+import { formatDateTime, formatSessionWhen, moveTypeLabel } from "@/lib/parent-ui/format";
+import { parentErrorFromResponse, parentErrorMessage, PARENT_NETWORK_ERROR } from "@/lib/parent-ui/messages";
 
 // === Types (match the actual API responses) ===============================
 
@@ -31,22 +32,10 @@ interface EligibleOccurrence {
   availableSeats: number;
 }
 
-interface MakeupResult {
-  operation: "makeup";
-  entitlementId: string;
-  originalOccurrenceId: string | null;
-  assignedOccurrenceId: string;
-  status: string;
-}
-
-interface ApiError {
-  error: { code: string; message: string; detail?: string };
-}
-
 type ReqState =
   | { status: "idle" }
   | { status: "submitting" }
-  | { status: "success" }
+  | { status: "success"; whenText: string | null }
   | { status: "error"; message: string; detail?: string; retryable: boolean };
 
 type DestState =
@@ -62,7 +51,7 @@ interface MakeupActionDialogProps {
   entitlementId: string;
   studentId: string;
   academyId: string;
-  /** The entitlement's current status label (e.g., "skipped", "awaiting_makeup"). */
+  /** The entitlement's current status (e.g., "skipped", "awaiting_makeup"). Not shown; kept for the request context. */
   entitlementStatus: string;
   /** The moveType from the schedule API (e.g., "skipped", "cancelled", "excused_absence"). */
   moveType: string;
@@ -80,7 +69,6 @@ export function MakeupActionDialog({
   entitlementId,
   studentId,
   academyId,
-  entitlementStatus,
   moveType,
   originalOccurrenceDate,
   originalStartAt,
@@ -123,16 +111,18 @@ export function MakeupActionDialog({
           if (!cancelled) onSessionExpired();
           return;
         }
-        const data = (await res.json()) as { occurrences?: EligibleOccurrence[]; error?: { message?: string } };
-        if (cancelled) return;
-        if (!res.ok || !data.occurrences) {
-          setDestState({ status: "error", message: data.error?.message ?? `Error ${res.status}` });
+        if (!res.ok) {
+          const message = await parentErrorFromResponse(res);
+          if (cancelled) return;
+          setDestState({ status: "error", message });
           return;
         }
-        setDestState({ status: "success", occurrences: data.occurrences });
+        const data = (await res.json()) as { occurrences?: EligibleOccurrence[] };
+        if (cancelled) return;
+        setDestState({ status: "success", occurrences: data.occurrences ?? [] });
       } catch {
         if (cancelled) return;
-        setDestState({ status: "error", message: "Kesalahan jaringan — tidak dapat memuat daftar sesi." });
+        setDestState({ status: "error", message: PARENT_NETWORK_ERROR });
       }
     })();
     return () => { cancelled = true; };
@@ -144,14 +134,14 @@ export function MakeupActionDialog({
     try {
       const res = await fetch(eligibleUrl, { credentials: "same-origin" });
       if (res.status === 401) { onSessionExpired(); return; }
-      const data = (await res.json()) as { occurrences?: EligibleOccurrence[]; error?: { message?: string } };
-      if (!res.ok || !data.occurrences) {
-        setDestState({ status: "error", message: data.error?.message ?? `Error ${res.status}` });
+      if (!res.ok) {
+        setDestState({ status: "error", message: await parentErrorFromResponse(res) });
         return;
       }
-      setDestState({ status: "success", occurrences: data.occurrences });
+      const data = (await res.json()) as { occurrences?: EligibleOccurrence[] };
+      setDestState({ status: "success", occurrences: data.occurrences ?? [] });
     } catch {
-      setDestState({ status: "error", message: "Kesalahan jaringan — tidak dapat memuat daftar sesi." });
+      setDestState({ status: "error", message: PARENT_NETWORK_ERROR });
     }
   }, [eligibleUrl, onSessionExpired]);
 
@@ -190,45 +180,29 @@ export function MakeupActionDialog({
       if (res.status === 401) { onSessionExpired(); return; }
 
       if (res.status === 200) {
-        setReqState({ status: "success" });
-        setTimeout(() => {
-          if (openRef.current) { onSuccess(); onClose(); }
-        }, 600);
+        const dest = destState.status === "success" ? destState.occurrences.find((o) => o.id === destId) : undefined;
+        setReqState({ status: "success", whenText: formatSessionWhen(dest?.startAt ?? null) });
+        onSuccess();
         return;
       }
 
-      const errData = (await res.json().catch(() => null)) as ApiError | null;
+      const errData = (await res.json().catch(() => null)) as
+        | { error?: { code?: string; detail?: string } }
+        | null;
       if (!openRef.current) return;
       const detail = errData?.error?.detail;
-      const message = errData?.error?.message ?? `Error ${res.status}`;
-
-      // Map only makeup-specific detail subcodes (verified from assignMakeupCore).
-      if (detail === "invalid_status") {
-        setReqState({ status: "error", message: "Sesi ini tidak lagi memenuhi syarat untuk makeup. Silakan muat ulang jadwal.", detail, retryable: false });
-      } else if (detail === "destination_full") {
-        setReqState({ status: "error", message: "Sesi tujuan sudah penuh. Pilih waktu lain.", detail, retryable: false });
-      } else if (detail === "occurrence_not_planned") {
-        setReqState({ status: "error", message: "Sesi tujuan tidak lagi tersedia. Silakan muat ulang.", detail, retryable: false });
-      } else if (detail === "obsolete_version") {
-        setReqState({ status: "error", message: "Sesi tujuan dari versi jadwal lama. Silakan muat ulang.", detail, retryable: false });
-      } else if (detail === "idempotency_key_reuse") {
-        setReqState({ status: "error", message: "Konflik permintaan — kunci digunakan untuk permintaan lain. Coba lagi.", detail, retryable: false });
-      } else if (detail === "retryable") {
-        setReqState({ status: "error", message: "Server sibuk. Silakan coba lagi.", detail, retryable: true });
-      } else if (res.status === 403) {
-        setReqState({ status: "error", message: "Anda tidak memiliki akses ke aksi ini.", retryable: false });
-      } else if (res.status === 404) {
-        setReqState({ status: "error", message: "Entitlement tidak ditemukan.", retryable: false });
-      } else if (res.status === 422) {
-        setReqState({ status: "error", message: "Permintaan tidak valid. Silakan coba lagi.", retryable: false });
-      } else {
-        setReqState({ status: "error", message, detail, retryable: false });
-      }
+      const code = errData?.error?.code;
+      setReqState({
+        status: "error",
+        message: parentErrorMessage({ status: res.status, detail, code }),
+        detail,
+        retryable: detail === "retryable",
+      });
     } catch {
       if (!openRef.current) return;
-      setReqState({ status: "error", message: "Kesalahan jaringan — tidak dapat terhubung ke server. Coba lagi?", retryable: true });
+      setReqState({ status: "error", message: PARENT_NETWORK_ERROR, retryable: true });
     }
-  }, [studentId, entitlementId, academyId, onSessionExpired, onSuccess, onClose]);
+  }, [studentId, entitlementId, academyId, onSessionExpired, onSuccess, destState]);
 
   const handleClose = useCallback(() => {
     if (reqState.status === "submitting") return;
@@ -241,11 +215,12 @@ export function MakeupActionDialog({
   const mt = moveTypeLabel(moveType);
   const origDt = originalOccurrenceDate ? formatDateTime(originalStartAt) : null;
   const selectedOcc = destState.status === "success" ? destState.occurrences.find((o) => o.id === selectedDestId) : null;
+  const selectedWhen = selectedOcc ? formatSessionWhen(selectedOcc.startAt) : null;
   const canSubmit = selectedDestId !== null && !submitting && destState.status === "success";
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Jadwalkan Makeup</DialogTitle>
           <DialogDescription>
@@ -254,8 +229,11 @@ export function MakeupActionDialog({
         </DialogHeader>
 
         {showSuccess ? (
-          <div className="py-4 text-center">
-            <p className="text-sm font-medium text-emerald-600">Makeup berhasil dijadwalkan.</p>
+          <div className="space-y-2 py-2" role="status">
+            <p className="text-sm font-medium text-primary">Makeup sudah dijadwalkan.</p>
+            {reqState.whenText && (
+              <p className="text-sm text-muted-foreground">Sesi makeup: {reqState.whenText}</p>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
@@ -264,7 +242,6 @@ export function MakeupActionDialog({
               <p className="text-xs font-medium text-muted-foreground">Status sesi</p>
               <div className="flex items-center gap-2 mt-1">
                 <Badge variant={mt.variant}>{mt.label}</Badge>
-                <span className="text-sm text-muted-foreground">{entitlementStatus}</span>
               </div>
               {origDt && (
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -276,19 +253,19 @@ export function MakeupActionDialog({
 
             {/* Destination picker */}
             <div className="space-y-2">
-              <Label>Pilih sesi tujuan</Label>
+              <Label id="makeup-dest-label">Pilih sesi tujuan</Label>
               {destState.status === "loading" && (
                 <div className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Memuat daftar sesi…
                 </div>
               )}
               {destState.status === "error" && (
-                <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3">
+                <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3">
                   <div className="flex items-start gap-2">
                     <AlertCircle className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" aria-hidden />
                     <div className="flex-1">
                       <p className="text-sm text-destructive">{destState.message}</p>
-                      <Button variant="outline" size="sm" className="mt-2 gap-2" onClick={refetchDest}>
+                      <Button variant="outline" className="mt-2 h-11 gap-2" onClick={refetchDest}>
                         <RefreshCw className="h-4 w-4" aria-hidden /> Muat ulang
                       </Button>
                     </div>
@@ -302,6 +279,7 @@ export function MakeupActionDialog({
               )}
               {destState.status === "success" && destState.occurrences.length > 0 && (
                 <RadioGroup
+                  aria-labelledby="makeup-dest-label"
                   value={selectedDestId ?? ""}
                   onValueChange={setSelectedDestId}
                   disabled={submitting}
@@ -333,18 +311,18 @@ export function MakeupActionDialog({
               )}
             </div>
 
-            {/* Selected destination confirmation */}
-            {selectedOcc && (
+            {/* Selected destination confirmation: what will happen, before the confirm button */}
+            {selectedOcc && selectedWhen && (
               <div className="flex items-center gap-2 rounded-md border bg-muted/30 p-3 text-sm">
                 {origDt ? (
                   <>
                     <span className="text-muted-foreground">{origDt.date}</span>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+                    <ArrowRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden />
                   </>
                 ) : (
                   <span className="text-muted-foreground">Makeup ke:</span>
                 )}
-                <span className="font-medium">{formatDateTime(selectedOcc.startAt).date} {formatDateTime(selectedOcc.startAt).time}</span>
+                <span className="font-medium">{selectedWhen}</span>
               </div>
             )}
 
@@ -364,12 +342,12 @@ export function MakeupActionDialog({
 
             {/* Error display */}
             {showError && (
-              <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
+              <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
                 <AlertCircle className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" aria-hidden />
                 <div className="flex-1">
                   <p className="text-sm text-destructive">{(reqState as { message: string }).message}</p>
-                  {showError && (reqState as { retryable: boolean }).retryable && (
-                    <Button variant="outline" size="sm" className="mt-2 gap-2" onClick={doSubmit} disabled={submitting}>
+                  {(reqState as { retryable: boolean }).retryable && (
+                    <Button variant="outline" className="mt-2 h-11 gap-2" onClick={doSubmit} disabled={submitting}>
                       <RefreshCw className="h-4 w-4" aria-hidden /> Coba lagi
                     </Button>
                   )}
@@ -379,10 +357,14 @@ export function MakeupActionDialog({
           </div>
         )}
 
-        {!showSuccess && (
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={handleClose} disabled={submitting}>Batal</Button>
-            <Button onClick={doSubmit} disabled={!canSubmit}>
+        {showSuccess ? (
+          <DialogFooter>
+            <Button variant="outline" className="h-11" onClick={onClose}>Tutup</Button>
+          </DialogFooter>
+        ) : (
+          <DialogFooter className="sticky bottom-0 gap-2 bg-background pt-2">
+            <Button variant="outline" className="h-11" onClick={handleClose} disabled={submitting}>Batal</Button>
+            <Button className="h-11" onClick={doSubmit} disabled={!canSubmit}>
               {submitting ? (
                 <><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Memproses…</>
               ) : (

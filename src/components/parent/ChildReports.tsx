@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useContextFetch, type FetchState } from "@/lib/parent-ui/useContextFetch";
 import { FetchStateView } from "./FetchStateView";
-import { formatDate } from "@/lib/parent-ui/format";
+import { formatDate, formatDateTime } from "@/lib/parent-ui/format";
 
 interface ReportEntry {
   id: string;
@@ -55,14 +55,14 @@ export function ChildReports({
                       {formatDate(r.semesterStartDate)} – {formatDate(r.semesterEndDate)}
                     </p>
                   </div>
-                  <Badge variant="secondary">Dipublikasikan {formatDate(r.publishedAt)}</Badge>
+                  <Badge variant="secondary">Dipublikasikan {formatDateTime(r.publishedAt).date}</Badge>
                 </div>
                 {/*
                  * Render the report body as plain text (pre-formatted).
                  * Do NOT render as HTML/trusted markup — the backend stores
                  * body as text, and we must not inject untrusted HTML.
                  */}
-                <pre className="whitespace-pre-wrap text-sm text-foreground/90 font-sans leading-relaxed">
+                <pre className="whitespace-pre-wrap break-words text-sm text-foreground/90 font-sans leading-relaxed">
                   {r.body}
                 </pre>
               </div>

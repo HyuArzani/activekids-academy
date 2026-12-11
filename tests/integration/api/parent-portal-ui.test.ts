@@ -272,7 +272,8 @@ test("Videos returns child's video with safe YouTube embed (200)", async () => {
     method: "POST",
     cookies: { [sessionCookieName()]: adminS, [csrfCookieName()]: adminC },
     headers: { [CSRF_HEADER]: adminC, "Content-Type": "application/json" },
-    body: { title: "Passing Drill", youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", trainingDate: "2027-06-16", category: "Passing" },
+    // isPublished: true — the parent list shows published videos only (fix round 1, item 4).
+    body: { title: "Passing Drill", youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", trainingDate: "2027-06-16", category: "Passing", isPublished: true },
   }), { params: Promise.resolve({ id: studentA1 }) });
   if (!videoRes.ok) {
     const err = (await videoRes.json()) as { error?: { message?: string } };

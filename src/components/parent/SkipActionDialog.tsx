@@ -14,20 +14,10 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CSRF_HEADER } from "@/lib/auth/csrf-constants";
+import { formatSessionWhen } from "@/lib/parent-ui/format";
+import { parentErrorMessage, PARENT_NETWORK_ERROR } from "@/lib/parent-ui/messages";
 
 // === Types (match the actual API response) ===============================
-
-interface SkipResult {
-  operation: "skip";
-  entitlementId: string;
-  status: string;
-  skipAllowanceUsed: number;
-  skipAllowanceRemaining: number;
-}
-
-interface ApiError {
-  error: { code: string; message: string; detail?: string };
-}
 
 // === Request state =======================================================
 
@@ -115,52 +105,33 @@ export function SkipActionDialog({
       }
 
       // 200 — success (or replay of a successful request with the same key).
+      // The dialog stays open with a confirmation until the parent closes it.
       if (res.status === 200) {
         setReqState({ status: "success" });
-        // Brief delay so the user sees the success state before the dialog closes.
-        setTimeout(() => {
-          if (openRef.current) {
-            onSuccess();
-            onClose();
-          }
-        }, 600);
+        onSuccess();
         return;
       }
 
-      // Error — parse the error body.
-      const errData = (await res.json().catch(() => null)) as ApiError | null;
+      // Error — map the machine detail or status to Indonesian copy. The
+      // server message is never shown.
+      const errData = (await res.json().catch(() => null)) as
+        | { error?: { code?: string; detail?: string } }
+        | null;
       if (!openRef.current) return;
       const detail = errData?.error?.detail;
-      const message = errData?.error?.message ?? `Error ${res.status}`;
-
-      // Map known detail subcodes to specific UX.
-      if (detail === "skip_allowance_exceeded") {
-        setReqState({ status: "error", message: "Skip allowance already used for this package.", detail, retryable: false });
-      } else if (detail === "invalid_status") {
-        setReqState({ status: "error", message: "This session is no longer active. Please refresh the schedule.", detail, retryable: false });
-      } else if (detail === "no_assignment") {
-        setReqState({ status: "error", message: "This session has no current assignment. Please refresh the schedule.", detail, retryable: false });
-      } else if (detail === "idempotency_key_reuse") {
-        setReqState({ status: "error", message: "Request conflict — the key was used for a different request. Please try again.", detail, retryable: false });
-      } else if (detail === "retryable") {
-        // Server-side retries exhausted — the user can retry with the SAME key.
-        setReqState({ status: "error", message: "Server busy. Please try again.", detail, retryable: true });
-      } else if (res.status === 403) {
-        setReqState({ status: "error", message: "You don't have access to this action.", retryable: false });
-      } else if (res.status === 404) {
-        setReqState({ status: "error", message: "Entitlement not found.", retryable: false });
-      } else if (res.status === 422) {
-        setReqState({ status: "error", message: "Invalid request. Please try again.", retryable: false });
-      } else {
-        // Unknown 409 or other error — safe generic message.
-        setReqState({ status: "error", message, detail, retryable: false });
-      }
+      const code = errData?.error?.code;
+      setReqState({
+        status: "error",
+        message: parentErrorMessage({ status: res.status, detail, code }),
+        detail,
+        retryable: detail === "retryable",
+      });
     } catch {
       // Network error — preserve the key + body for retry.
       if (!openRef.current) return;
-      setReqState({ status: "error", message: "Kesalahan jaringan — tidak dapat terhubung ke server. Coba lagi?", retryable: true });
+      setReqState({ status: "error", message: PARENT_NETWORK_ERROR, retryable: true });
     }
-  }, [studentId, entitlementId, academyId, onSessionExpired, onSuccess, onClose]);
+  }, [studentId, entitlementId, academyId, onSessionExpired, onSuccess]);
 
   // Handle close — if submitting, don't close (prevent losing an in-flight request).
   const handleClose = useCallback(() => {
@@ -171,25 +142,33 @@ export function SkipActionDialog({
   const submitting = reqState.status === "submitting";
   const showSuccess = reqState.status === "success";
   const showError = reqState.status === "error";
+  const when = formatSessionWhen(startAt);
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent
+        className="sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>Lewati Sesi</DialogTitle>
           <DialogDescription>
-            {occurrenceDate && startAt
-              ? `Sesi: ${className ?? "—"}`
-              : "Konfirmasi lewati sesi ini."}
+            {occurrenceDate && startAt ? "Sesi yang akan dilewati:" : "Konfirmasi lewati sesi ini."}
           </DialogDescription>
         </DialogHeader>
 
+        <div className="rounded-md border bg-muted/30 p-3">
+          <p className="text-sm font-medium">{when ?? "Waktu sesi belum tersedia"}</p>
+          <p className="text-sm text-muted-foreground">{className ?? "—"}</p>
+        </div>
+
         {showSuccess ? (
-          <div className="py-4 text-center">
-            <p className="text-sm font-medium text-emerald-600">Sesi berhasil dilewati.</p>
+          <div className="space-y-2 py-2" role="status">
+            <p className="text-sm font-medium text-primary">Sesi sudah dilewati.</p>
           </div>
         ) : (
           <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">Lewati sesi belum bisa dibatalkan dari aplikasi.</p>
             <div className="space-y-2">
               <Label htmlFor="skip-reason">Alasan (opsional)</Label>
               <Textarea
@@ -204,15 +183,14 @@ export function SkipActionDialog({
             </div>
 
             {showError && (
-              <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
+              <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
                 <AlertCircle className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" aria-hidden />
                 <div className="flex-1">
                   <p className="text-sm text-destructive">{(reqState as { message: string }).message}</p>
-                  {showError && (reqState as { retryable: boolean }).retryable && (
+                  {(reqState as { retryable: boolean }).retryable && (
                     <Button
                       variant="outline"
-                      size="sm"
-                      className="mt-2 gap-2"
+                      className="mt-2 h-11 gap-2"
                       onClick={doSubmit}
                       disabled={submitting}
                     >
@@ -225,18 +203,22 @@ export function SkipActionDialog({
           </div>
         )}
 
-        {!showSuccess && (
+        {showSuccess ? (
+          <DialogFooter>
+            <Button variant="outline" className="h-11" onClick={onClose}>Tutup</Button>
+          </DialogFooter>
+        ) : (
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={handleClose} disabled={submitting}>
+            <Button variant="outline" className="h-11" onClick={handleClose} disabled={submitting}>
               Batal
             </Button>
-            <Button onClick={doSubmit} disabled={submitting}>
+            <Button className="h-11" onClick={doSubmit} disabled={submitting}>
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Memproses…
                 </>
               ) : (
-                "Lewati sesi"
+                "Ya, lewati sesi"
               )}
             </Button>
           </DialogFooter>

@@ -221,6 +221,51 @@ export async function listStudentVideos(
   });
 }
 
+// === Parent list (published only) =======================================
+
+/** A video as a linked parent sees it. Staff identity (uploadedBy) is not included. */
+export type ParentStudentVideoRow = Omit<StudentVideoRow, "uploadedBy">;
+
+/** Parent path of the video list. Only published rows, newest first, at most
+ *  100. A student the parent is not linked to gets the same 404 as an unknown
+ *  student. listStudentVideos (admin and coach) is unchanged. */
+export async function listPublishedStudentVideosForParent(
+  principal: Principal,
+  academyId: string,
+  studentId: string,
+  db: DbClient = getDb(),
+): Promise<ParentStudentVideoRow[]> {
+  requireAcademyContext(principal, academyId);
+  requireRole(principal, "parent", academyId);
+
+  const link = await db.query<{ c: number }>(
+    `SELECT COUNT(*)::int AS c
+       FROM guardian_student_links gsl
+       JOIN students s ON s.id = gsl.student_id
+      WHERE gsl.guardian_user_id = $1 AND gsl.student_id = $2 AND s.academy_id = $3;`,
+    [principal.userId, studentId, academyId],
+  );
+  if ((link.rows[0] as { c: number }).c === 0) {
+    throw Err.notFound("Student not found.");
+  }
+
+  const result = await db.query<ParentStudentVideoRow>(
+    `SELECT stv.id, stv.student_id AS "studentId",
+            stv.title, stv.youtube_url AS "youtubeUrl",
+            to_char(stv.training_date, 'YYYY-MM-DD') AS "trainingDate",
+            stv.category, stv.notes, stv.is_published AS "isPublished",
+            to_char(stv.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "createdAt",
+            to_char(stv.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "updatedAt"
+       FROM student_training_videos stv
+      WHERE stv.student_id = $1
+        AND stv.is_published = true
+      ORDER BY stv.created_at DESC
+      LIMIT 100;`,
+    [studentId],
+  );
+  return result.rows as ParentStudentVideoRow[];
+}
+
 // === Update =============================================================
 
 export interface UpdateStudentVideoInput {

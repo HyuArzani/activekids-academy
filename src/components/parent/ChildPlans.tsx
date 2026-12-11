@@ -5,11 +5,13 @@
  * Only plans the coach explicitly marked "visible to parents" appear.
  */
 
-import { useState, useEffect, useCallback } from "react";
-import { Loader2, AlertCircle, ClipboardList, Eye } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Loader2, AlertCircle, ClipboardList, Eye, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime } from "@/lib/parent-ui/format";
+import { parentErrorFromResponse, PARENT_NETWORK_ERROR, PARENT_SESSION_EXPIRED } from "@/lib/parent-ui/messages";
 
 interface PlanDto {
   id: string;
@@ -22,44 +24,69 @@ interface PlanDto {
   updatedAt: string;
 }
 
-export function ChildPlans({ studentId, academyId, onSessionExpired }: { studentId: string; academyId: string; onSessionExpired: () => void }) {
-  const [plans, setPlans] = useState<PlanDto[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+const PLANS_ERROR = "Rencana latihan belum bisa dimuat.";
 
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const res = await fetch(`/api/parent/children/${studentId}/plans?academyId=${academyId}`, { credentials: "same-origin" });
-      if (res.status === 401) { onSessionExpired(); return; }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      setPlans(data.plans ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memuat rencana latihan");
-    }
-  }, [studentId, academyId, onSessionExpired]);
+/** One result per (student, academy, attempt). A result for another student is ignored. */
+type PlansResult =
+  | { key: string; status: "success"; plans: PlanDto[] }
+  | { key: string; status: "error"; message: string };
+
+export function ChildPlans({ studentId, academyId, onSessionExpired }: { studentId: string; academyId: string; onSessionExpired: () => void }) {
+  const key = `${studentId}|${academyId}`;
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<PlansResult | null>(null);
 
   useEffect(() => {
-    setPlans(null);
-    void load();
-  }, [load]);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/parent/children/${studentId}/plans?academyId=${academyId}`, { credentials: "same-origin" });
+        if (cancelled) return;
+        if (res.status === 401) { onSessionExpired(); return; }
+        if (!res.ok) {
+          setResult({ key, status: "error", message: await parentErrorFromResponse(res) });
+          return;
+        }
+        const data = (await res.json()) as { plans?: PlanDto[] };
+        if (cancelled) return;
+        setResult({ key, status: "success", plans: data.plans ?? [] });
+      } catch {
+        if (cancelled) return;
+        setResult({ key, status: "error", message: PARENT_NETWORK_ERROR });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [key, studentId, academyId, onSessionExpired, attempt]);
 
-  if (error) {
+  // A result counts only for the current student and academy; until it
+  // arrives the tab shows the loading line.
+  const current = result && result.key === key ? result : null;
+
+  if (current?.status === "error") {
     return (
       <Card className="border-destructive/40">
-        <CardContent className="flex items-center gap-2 py-6 text-sm text-destructive">
-          <AlertCircle className="h-4 w-4" aria-hidden /> {error}
+        <CardContent className="flex flex-col items-start gap-3 py-6 text-sm text-destructive">
+          <p className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4" aria-hidden /> {PLANS_ERROR}
+          </p>
+          <p className="text-xs text-muted-foreground">{current.message}</p>
+          {current.message !== PARENT_SESSION_EXPIRED && (
+            <Button variant="outline" size="sm" className="min-h-11 gap-2 px-4" onClick={() => { setResult(null); setAttempt((n) => n + 1); }}>
+              <RefreshCw className="h-4 w-4" aria-hidden /> Coba lagi
+            </Button>
+          )}
         </CardContent>
       </Card>
     );
   }
-  if (!plans) {
+  if (!current) {
     return (
       <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
         <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> Memuat…
       </div>
     );
   }
+  const plans = current.plans;
   if (plans.length === 0) {
     return (
       <Card>
@@ -91,7 +118,7 @@ export function ChildPlans({ studentId, academyId, onSessionExpired }: { student
               </div>
             </CardHeader>
             <CardContent>
-              <pre className="whitespace-pre-wrap font-sans text-sm text-foreground/90">{plan.content}</pre>
+              <pre className="whitespace-pre-wrap break-words font-sans text-sm text-foreground/90">{plan.content}</pre>
               <p className="mt-2 text-xs text-muted-foreground">Diperbarui {dt.date}</p>
             </CardContent>
           </Card>
